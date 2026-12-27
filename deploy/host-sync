@@ -24,10 +24,7 @@ trap 'rmdir "$stage" 2>/dev/null || true' EXIT
 for file in .htaccess index.html portal.css portal.js clan.js events.js pve.js; do
   install -m 0644 "$repo/backend/public/$file" "$stage/$file"
 done
-php -r '
-  echo "<?php\ndeclare(strict_types=1);\n";
-  echo "if ((require ", var_export($argv[1], true), ") === false) { http_response_code(404); }\n";
-' "$repo/backend/router.php" > "$stage/api.php"
+php -r 'echo "<?php\ndeclare(strict_types=1);\nif ((require ", var_export($argv[1], true), ") === false) { http_response_code(404); }\n";' "$repo/backend/router.php" > "$stage/api.php"
 chmod 0644 "$stage/api.php"
 for file in portal.css portal.js clan.js events.js pve.js api.php index.html .htaccess; do
   mv -f -- "$stage/$file" "$docroot/$file"

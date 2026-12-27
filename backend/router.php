@@ -89,6 +89,13 @@ try {
                 throw new ApiError(503, 'Dữ liệu làng khởi đầu chưa sẵn sàng.');
             }
             $response = ['status' => 'ok'];
+            $publishedRevision = dirname(__DIR__) . '/.local/published-revision';
+            if (is_readable($publishedRevision)) {
+                $revision = trim((string) file_get_contents($publishedRevision));
+                if (preg_match('/\A[0-9a-f]{40}\z/', $revision) === 1) {
+                    $response['revision'] = $revision;
+                }
+            }
             break;
         case '/api/auth/register':
             $response = ['account' => registerAccount($db, $body)];
