@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+docroot="$(cd -- "${1:?Pass the existing cPanel document root}" && pwd -P)"
+if [[ "$docroot" == "$repo" || "$docroot" == "$repo/"* || "$repo" == "$docroot/"* ]]; then
+  echo 'The repository and public document root must be separate directories.' >&2
+  exit 1
+fi
+mkdir -p "$repo/.local"
+exec 8>"$repo/.local/host-deploy.lock"
+flock -n 8 || exit 0
+
+"$repo/deploy/sync"
+revision="$(git -C "$repo" rev-parse HEAD)"
+if [[ -f "$repo/.local/published-revision" &&
+      "$(cat "$repo/.local/published-revision")" == "$revision" &&
+      -f "$docroot/api.php" && -f "$docroot/.htaccess" && -f "$docroot/index.html" ]]; then
+  exit 0
+fi
+
+stage="$(mktemp -d "$docroot/.tl2026-release.XXXXXX")"
+trap 'rmdir "$stage" 2>/dev/null || true' EXIT
+for file in .htaccess index.html portal.css portal.js clan.js events.js pve.js; do
+  install -m 0644 "$repo/backend/public/$file" "$stage/$file"
+done
+php -r '
+  echo "<?php\ndeclare(strict_types=1);\n";
+  echo "if ((require ", var_export($argv[1], true), ") === false) { http_response_code(404); }\n";
+' "$repo/backend/router.php" > "$stage/api.php"
+chmod 0644 "$stage/api.php"
+for file in portal.css portal.js clan.js events.js pve.js api.php index.html .htaccess; do
+  mv -f -- "$stage/$file" "$docroot/$file"
+done
+printf '%s\n' "$revision" > "$repo/.local/published-revision"
+printf 'Published %s\n' "$revision"

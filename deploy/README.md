@@ -33,3 +33,7 @@ Tạo checkout nhánh `main` của repo GitHub bằng tài khoản hosting. Sau 
 Cron chỉ đồng bộ mã ứng dụng. Thay đổi schema cần import migration đã kiểm tra trước khi cập nhật bản chạy. Cấu hình riêng trong `.local` vẫn nằm ngoài document root và Git.
 
 Tài liệu cPanel về [triển khai Git bằng cron](https://docs.cpanel.net/knowledge-base/web-services/guide-to-git-set-up-deployment-cron-jobs/).
+
+### Khi tên miền dùng một document root cố định
+
+Giữ checkout ngoài document root. Chạy `deploy/host-sync /duong-dan/document-root` trên host thay cho `deploy/sync`. Script cập nhật checkout từ nhánh main và xuất các tệp công khai cùng bộ định tuyến vào document root. Các tệp kết nối và schema ở ngoài web root. Khi cài cron, dùng chính lệnh này với hai đường dẫn tuyệt đối.
