@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+action="${1:-}"
+handle="${2:-}"
+if [[ ! "$action" =~ ^(grant|revoke)$ || ! "$handle" =~ ^[a-zA-Z0-9_]{3,24}$ ]]; then
+  echo 'Cách dùng: backend/bin/event-operator grant|revoke <tên_tài_khoản>' >&2
+  exit 2
+fi
+shift 2
+xampp="${XAMPP_DIR:-/opt/lampp}"
+socket="${THOILOAN_DB_SOCKET:-$PWD/.local/mariadb/mysql.sock}"
+admin="${THOILOAN_DB_ADMIN:-$(id -un)}"
+client=("$xampp/bin/mysql" --no-defaults --socket="$socket" --user="$admin" "$@" -N thoiloan_server)
+account="$("${client[@]}" -e "SELECT id FROM accounts WHERE handle='$handle'")"
+if [[ ! "$account" =~ ^[0-9]+$ ]]; then
+  echo 'Không tìm thấy tài khoản.' >&2
+  exit 1
+fi
+if [[ "$action" == grant ]]; then
+  "${client[@]}" -e "INSERT IGNORE INTO event_operators (account_id) VALUES ($account)"
+  echo "Đã cấp quyền quản lý sự kiện cho $handle."
+else
+  "${client[@]}" -e "DELETE FROM event_operators WHERE account_id=$account"
+  echo "Đã gỡ quyền quản lý sự kiện của $handle."
+fi

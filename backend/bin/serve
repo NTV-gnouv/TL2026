@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+xampp="${XAMPP_DIR:-/opt/lampp}"
+export THOILOAN_DB_SOCKET="${THOILOAN_DB_SOCKET:-$PWD/.local/mariadb/mysql.sock}"
+admin="${THOILOAN_DB_ADMIN:-$(id -un)}"
+database/thoiloan/install "$@"
+
+umask 077
+mkdir -p .local
+secret_file="$PWD/.local/thoiloan-api.password"
+if [[ ! -f "$secret_file" ]]; then
+  "$xampp/bin/php" -r 'echo bin2hex(random_bytes(32)), PHP_EOL;' > "$secret_file"
+fi
+chmod 600 "$secret_file"
+THOILOAN_APP_DB_PASSWORD="$(<"$secret_file")"
+if [[ ! "$THOILOAN_APP_DB_PASSWORD" =~ ^[0-9a-f]{64}$ ]]; then
+  echo 'Tệp mật khẩu MariaDB của API không hợp lệ.' >&2
+  exit 1
+fi
+
+"$xampp/bin/mysql" --no-defaults --socket="$THOILOAN_DB_SOCKET" --user="$admin" "$@" <<SQL
+CREATE USER IF NOT EXISTS 'thoiloan_api'@'localhost';
+ALTER USER 'thoiloan_api'@'localhost' IDENTIFIED BY '$THOILOAN_APP_DB_PASSWORD';
+GRANT SELECT, INSERT ON thoiloan_server.accounts TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.bases TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON thoiloan_server.base_objects TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, DELETE ON thoiloan_server.base_tiles TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.builders TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON thoiloan_server.builder_jobs TO 'thoiloan_api'@'localhost';
+GRANT SELECT ON thoiloan_server.catalog_rules TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.village_operations TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.resource_ledger TO 'thoiloan_api'@'localhost';
+GRANT SELECT ON thoiloan_server.catalog_entries TO 'thoiloan_api'@'localhost';
+GRANT SELECT ON thoiloan_server.starter_templates TO 'thoiloan_api'@'localhost';
+GRANT SELECT ON thoiloan_server.starter_objects TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON thoiloan_server.production_jobs TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.army_inventory TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.research_levels TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, DELETE ON thoiloan_server.account_sessions TO 'thoiloan_api'@'localhost';
+GRANT SELECT ON thoiloan_server.campaign_stages TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.campaign_progress TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.battles TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.battle_setup TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.battle_commands TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.base_protection TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.clans TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, DELETE ON thoiloan_server.clan_members TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, DELETE ON thoiloan_server.clan_join_requests TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.reinforcement_requests TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.reinforcement_donations TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.reinforcement_inventory TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON thoiloan_server.clan_war_queue TO 'thoiloan_api'@'localhost';
+GRANT SELECT, UPDATE ON thoiloan_server.clan_match_gate TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.clan_wars TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.clan_war_roster TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.clan_war_attacks TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.clan_war_rewards TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.onboarding_assignments TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.objective_events TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.player_objectives TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT ON thoiloan_server.timed_objectives TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.event_runs TO 'thoiloan_api'@'localhost';
+GRANT SELECT ON thoiloan_server.event_operators TO 'thoiloan_api'@'localhost';
+GRANT INSERT ON thoiloan_server.event_admin_actions TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON thoiloan_server.player_items TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.obstacle_clear_receipts TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON thoiloan_server.builder_finish_quotes TO 'thoiloan_api'@'localhost';
+SQL
+export THOILOAN_APP_DB_PASSWORD
+exec "$xampp/bin/php" -d display_errors=0 -S "127.0.0.1:${THOILOAN_PORT:-8787}" -t backend/public backend/router.php

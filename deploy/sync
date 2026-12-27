@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd -- "$repo"
+umask 077
+mkdir -p .local
+exec 9>.local/deploy.lock
+flock -n 9 || exit 0
+
+if [[ "$(git symbolic-ref --short HEAD)" != main ]]; then
+  echo 'Deployment checkout must be on main.' >&2
+  exit 1
+fi
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  echo 'Deployment checkout contains local changes.' >&2
+  exit 1
+fi
+
+git fetch --no-tags origin refs/heads/main
+git merge --ff-only FETCH_HEAD
+git rev-parse HEAD

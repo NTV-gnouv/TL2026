@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+xampp="${XAMPP_DIR:-/opt/lampp}"
+db_dir="$PWD/.local/mariadb"
+socket="${THOILOAN_DB_SOCKET:-$db_dir/mysql.sock}"
+client=("$xampp/bin/mysql" --no-defaults --socket="$socket" --user="${THOILOAN_DB_ADMIN:-$(id -un)}" "$@")
+
+if [[ "$socket" == "$db_dir/mysql.sock" ]] && ! "${client[@]}" -Nse 'SELECT 1' >/dev/null 2>&1; then
+  mkdir -p "$db_dir"
+  if [[ ! -d "$db_dir/data/mysql" ]]; then
+    "$xampp/bin/mysql_install_db" --no-defaults --basedir="$xampp" --datadir="$db_dir/data" \
+      --auth-root-authentication-method=socket --skip-test-db
+  fi
+  "$xampp/sbin/mysqld" --no-defaults --basedir="$xampp" --datadir="$db_dir/data" \
+    --socket="$socket" --pid-file="$db_dir/mysql.pid" --log-error="$db_dir/mysql.log" --skip-networking &
+  for ((attempt = 0; attempt < 50; attempt++)); do
+    if "${client[@]}" -Nse 'SELECT 1' >/dev/null 2>&1; then break; fi
+    sleep .2
+  done
+fi
+
+catalog_sql="$(mktemp)"
+trap 'unlink "$catalog_sql"' EXIT
+python3 database/thoiloan/import_catalog.py recovered/apk/assets/json > "$catalog_sql"
+"${client[@]}" < database/thoiloan/schema.sql
+"${client[@]}" < database/thoiloan/progression.sql
+"${client[@]}" < database/thoiloan/auth.sql
+"${client[@]}" < database/thoiloan/economy.sql
+"${client[@]}" < "$catalog_sql"
+"${client[@]}" < database/thoiloan/pve.sql
+"${client[@]}" < database/thoiloan/raid.sql
+"${client[@]}" < database/thoiloan/clan.sql
+"${client[@]}" < database/thoiloan/onboarding.sql
+"${client[@]}" < database/thoiloan/items_g.sql
+"${client[@]}" < database/thoiloan/timed_objectives.sql
+"${client[@]}" thoiloan_server -e 'SELECT category, COUNT(*) AS entries FROM catalog_entries GROUP BY category;'

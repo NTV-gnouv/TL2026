@@ -1,0 +1,237 @@
+<?php
+declare(strict_types=1);
+
+const PVE_ENGINE = 'pve-1';
+const PVE_TICK_MS = 250;
+const PVE_DURATION_MS = 120_000;
+const PVE_DIRECTIONS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+function gridDistance(int $x, int $y, array $building): int
+{
+    return max($building['x'] - $x, $x - ($building['x'] + $building['w'] - 1), 0)
+        + max($building['y'] - $y, $y - ($building['y'] + $building['h'] - 1), 0);
+}
+
+function isDeploymentTile(array $map, int $x, int $y): bool
+{
+    return $x >= 0 && $x < $map['width'] && $y >= 0 && $y < $map['height']
+        && ($x < 2 || $y < 2 || $x >= $map['width'] - 2 || $y >= $map['height'] - 2);
+}
+
+function battleStars(int $destroyed, int $total, bool $hall): int
+{
+    if ($destroyed === $total && $total > 0) {
+        return 3;
+    }
+    return (int) $hall + (int) ($total > 0 && $destroyed * 2 >= $total);
+}
+
+function battleScore(array $buildings): array
+{
+    $destroyed = 0;
+    $total = 0;
+    $hall = false;
+    foreach ($buildings as $building) {
+        if ($building['kind'] === 'wall') {
+            continue;
+        }
+        $total++;
+        if ($building['hp'] <= 0) {
+            $destroyed++;
+            $hall = $hall || $building['kind'] === 'hall';
+        }
+    }
+    return [
+        'stars' => battleStars($destroyed, $total, $hall),
+        'destruction_bp' => $total ? intdiv($destroyed * 10000, $total) : 0,
+        'hall_destroyed' => $hall,
+        'destroyed' => $destroyed,
+        'total' => $total,
+    ];
+}
+
+function blockedBattleTiles(array $buildings, int $width): array
+{
+    $blocked = [];
+    foreach ($buildings as $building) {
+        if ($building['hp'] <= 0) {
+            continue;
+        }
+        for ($y = $building['y']; $y < $building['y'] + $building['h']; $y++) {
+            for ($x = $building['x']; $x < $building['x'] + $building['w']; $x++) {
+                $blocked[$y * $width + $x] = true;
+            }
+        }
+    }
+    return $blocked;
+}
+
+function battleTargets(array $buildings, bool $preferDefense, bool $wallFallback): array
+{
+    $preferred = [];
+    $normal = [];
+    foreach ($buildings as $id => $building) {
+        if ($building['hp'] <= 0 || ($building['kind'] === 'wall' && !$wallFallback)) {
+            continue;
+        }
+        if ($preferDefense && $building['kind'] === 'defense') {
+            $preferred[$id] = $building;
+        } else {
+            $normal[$id] = $building;
+        }
+    }
+    return $preferred ? [$preferred, $normal] : [$normal];
+}
+
+// A multi-source BFS is shared by all units of the same range and targeting mode.
+function makeBattleField(array $map, array $buildings, array $blocked, int $range, bool $preferDefense): array
+{
+    $width = $map['width'];
+    $height = $map['height'];
+    $field = [];
+    foreach ([false, true] as $includeWalls) {
+        foreach (battleTargets($buildings, $preferDefense, $includeWalls) as $targets) {
+            $frontier = [];
+            foreach ($targets as $targetId => $target) {
+                for ($y = max(0, $target['y'] - $range); $y < min($height, $target['y'] + $target['h'] + $range); $y++) {
+                    for ($x = max(0, $target['x'] - $range); $x < min($width, $target['x'] + $target['w'] + $range); $x++) {
+                        $tile = $y * $width + $x;
+                        if (!isset($blocked[$tile]) && !isset($field[$tile])
+                            && gridDistance($x, $y, $target) <= $range) {
+                            $field[$tile] = ['target' => $targetId, 'next' => $tile];
+                            $frontier[] = $tile;
+                        }
+                    }
+                }
+            }
+            for ($index = 0; $index < count($frontier); $index++) {
+                $tile = $frontier[$index];
+                foreach (PVE_DIRECTIONS as [$dx, $dy]) {
+                    $x = $tile % $width + $dx;
+                    $y = intdiv($tile, $width) + $dy;
+                    $neighbor = $y * $width + $x;
+                    if ($x < 0 || $x >= $width || $y < 0 || $y >= $height
+                        || isset($blocked[$neighbor]) || isset($field[$neighbor])) {
+                        continue;
+                    }
+                    $field[$neighbor] = ['target' => $field[$tile]['target'], 'next' => $tile];
+                    $frontier[] = $neighbor;
+                }
+            }
+        }
+    }
+    return $field;
+}
+
+function stepBattleUnits(array $map, array &$buildings, array &$units, int $tick, array &$fieldCache): void
+{
+    $width = $map['width'];
+    foreach ($units as &$unit) {
+        if ($unit['hp'] <= 0 || $unit['next_tick'] > $tick) {
+            continue;
+        }
+        $key = $unit['range'] . ':' . (int) $unit['prefer_defense'];
+        $fieldCache[$key] ??= makeBattleField($map, $buildings, blockedBattleTiles($buildings, $width),
+            $unit['range'], $unit['prefer_defense']);
+        $tile = $unit['y'] * $width + $unit['x'];
+        $step = $fieldCache[$key][$tile] ?? null;
+        if ($step === null) {
+            continue;
+        }
+        if ($step['next'] === $tile) {
+            $target = &$buildings[$step['target']];
+            $target['hp'] = max(0, $target['hp'] - $unit['damage']);
+            if ($target['hp'] === 0) {
+                $fieldCache = [];
+            }
+            unset($target);
+            $unit['next_tick'] = $tick + $unit['attack_ticks'];
+        } else {
+            $unit['x'] = $step['next'] % $width;
+            $unit['y'] = intdiv($step['next'], $width);
+            $unit['next_tick'] = $tick + $unit['move_ticks'];
+        }
+    }
+    unset($unit);
+}
+
+function stepDefenses(array &$buildings, array &$units, int $tick): void
+{
+    foreach ($buildings as &$building) {
+        if ($building['kind'] !== 'defense' || $building['hp'] <= 0 || $building['next_tick'] > $tick) {
+            continue;
+        }
+        $target = null;
+        $best = $building['range'] + 1;
+        foreach ($units as $id => $unit) {
+            $distance = gridDistance($unit['x'], $unit['y'], $building);
+            if ($unit['hp'] > 0 && $distance >= ($building['min_range'] ?? 0) && $distance < $best) {
+                $best = $distance;
+                $target = $id;
+            }
+        }
+        if ($target !== null) {
+            $units[$target]['hp'] = max(0, $units[$target]['hp'] - $building['damage']);
+            $building['next_tick'] = $tick + $building['cooldown_ticks'];
+        }
+    }
+    unset($building);
+}
+
+function simulateBattle(array $map, array $setup, array $commands, int $elapsedMs): array
+{
+    $untilTick = intdiv(min(PVE_DURATION_MS, max(0, $elapsedMs)), PVE_TICK_MS);
+    $buildings = [];
+    foreach ($map['buildings'] as $building) {
+        $buildings[$building['id']] = $building + ['max_hp' => $building['hp'], 'next_tick' => 0];
+    }
+    $remaining = array_column($setup['army'], 'quantity', 'key');
+    $available = array_column($setup['army'], null, 'key');
+    $units = [];
+    $fields = [];
+    $defenders = [];
+    $released = false;
+    $index = 0;
+    $reason = null;
+    for ($tick = 0; $tick <= $untilTick; $tick++) {
+        if ($tick > 0) {
+            if (!$released && !empty($map['garrison'])) {
+                $defenders = rallyGarrison($map, $buildings, $units, $tick, $released);
+            }
+            if ($defenders) {
+                stepUnitSkirmish($map, $buildings, $units, $defenders, $tick, false);
+                stepUnitSkirmish($map, $buildings, $defenders, $units, $tick, true);
+            }
+            stepBattleUnits($map, $buildings, $units, $tick, $fields);
+            stepDefenses($buildings, $units, $tick);
+        }
+        $score = battleScore($buildings);
+        if ($score['stars'] === 3 || $tick * PVE_TICK_MS >= PVE_DURATION_MS) {
+            $reason = $score['stars'] === 3 ? 'destroyed' : 'timeout';
+            break;
+        }
+        while (isset($commands[$index]) && $commands[$index]['elapsed_ms'] <= $tick * PVE_TICK_MS) {
+            $command = $commands[$index++];
+            if ($command['action'] === 'end') {
+                $reason = 'ended';
+                break 2;
+            }
+            $payload = $command['payload'];
+            $unit = $available[$payload['unit_key']];
+            $remaining[$payload['unit_key']]--;
+            $units[$command['sequence_no']] = [
+                'id' => $command['sequence_no'], 'code' => $unit['code'], 'x' => $payload['x'], 'y' => $payload['y'],
+                'hp' => $unit['hp'], 'max_hp' => $unit['hp'], 'range' => $unit['range'], 'damage' => $unit['damage'],
+                'attack_ticks' => $unit['attack_ticks'], 'move_ticks' => $unit['move_ticks'],
+                'prefer_defense' => $unit['prefer_defense'], 'next_tick' => $tick + 1,
+            ];
+        }
+    }
+    return [
+        'elapsed_ms' => min($tick, $untilTick) * PVE_TICK_MS, 'end_reason' => $reason,
+        'score' => $score, 'buildings' => array_values($buildings),
+        'units' => array_values(array_filter($units, static fn (array $unit): bool => $unit['hp'] > 0)),
+        'remaining' => $remaining, 'garrison_released' => $released,
+        'defenders' => array_values(array_filter($defenders, static fn (array $unit): bool => $unit['hp'] > 0)),
+    ];
+}

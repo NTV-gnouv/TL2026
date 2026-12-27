@@ -1,0 +1,12 @@
+/.local/
+/spaceship-info/
+/recovered/
+*.xapk
+*.apk
+*.obb
+.env
+.env.*
+*.pem
+*.key
+__pycache__/
+*.sql.gz

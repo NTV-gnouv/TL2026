@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+catalog="${1:-recovered/apk/assets/json}"
+# Validate the catalog before writing any SQL to the export stream.
+tmp="$(mktemp)"
+trap 'unlink "$tmp"' EXIT
+python3 database/thoiloan/import_catalog.py "$catalog" > "$tmp"
+awk 'NR >= 4' database/thoiloan/schema.sql
+for migration in progression auth economy; do
+  sed '1d' "database/thoiloan/$migration.sql"
+done
+sed '1s/^USE thoiloan_server; //' "$tmp"
+for migration in pve raid clan onboarding items_g timed_objectives; do
+  sed '1d' "database/thoiloan/$migration.sql"
+done

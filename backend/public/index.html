@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thời Loạn · Tài khoản</title>
+  <link rel="stylesheet" href="/portal.css">
+  <script src="/portal.js" type="module"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <p class="wordmark">THỜI LOẠN</p>
+      <div id="identity" hidden><span id="handle"></span><button id="logout" class="quiet" type="button">Đăng xuất</button></div>
+    </header>
+    <section id="entrance" aria-labelledby="portal-title">
+      <div class="intro">
+        <h1 id="portal-title">Vào lãnh địa</h1>
+        <p>Dùng tài khoản Thời Loạn để mở làng đã lưu. Tài khoản mới nhận làng khởi đầu ngay sau khi đăng ký.</p>
+      </div>
+      <div class="panel">
+        <div class="tabs" aria-label="Truy cập tài khoản">
+          <button type="button" id="login-tab" aria-pressed="true">Đăng nhập</button>
+          <button type="button" id="register-tab" aria-pressed="false">Đăng ký</button>
+        </div>
+        <form id="auth-form">
+          <label for="username">Tên tài khoản</label>
+          <input id="username" name="handle" autocomplete="username" required minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" autocapitalize="none">
+          <label for="password">Mật khẩu</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="72">
+          <small id="register-hint" hidden>Dùng 3–24 ký tự chữ Latin, số hoặc dấu gạch dưới cho tên tài khoản. Mật khẩu cần ít nhất 10 ký tự ASCII hoặc 10 byte.</small>
+          <button id="submit" type="submit" disabled>Đăng nhập</button>
+        </form>
+      </div>
+    </section>
+    <section id="village" hidden aria-labelledby="village-name">
+      <h1 id="village-name"></h1>
+      <dl id="resources"></dl>
+      <a class="pve-jump" href="#onboarding">Nhiệm vụ</a> <a class="pve-jump" href="#timed-objectives">Sự kiện</a> <a class="pve-jump" href="#village-tools">Vật phẩm và thợ xây</a> <a class="pve-jump" href="#pve">Tập trận PvE</a> <a class="pve-jump" href="#raid">Công thành PvP</a> <a class="pve-jump" href="#clan">Bang hội</a> <a class="pve-jump" href="#war">Bang chiến</a>
+      <section id="onboarding" class="panel village-panel" aria-labelledby="onboarding-title">
+        <h2 id="onboarding-title">Nhiệm vụ người mới</h2>
+        <p id="onboarding-progress"></p>
+        <ol id="onboarding-list"></ol>
+        <p id="onboarding-status" role="status" aria-live="polite"></p>
+      </section>
+      <section id="timed-objectives" class="panel village-panel" aria-label="Nhiệm vụ ngày và sự kiện">
+        <div class="village-workspace">
+          <div>
+            <h2>Nhiệm vụ ngày</h2>
+            <p id="daily-reset"></p>
+            <ul id="daily-tasks" class="tool-list timed-list"></ul>
+          </div>
+          <div>
+            <h2>Sự kiện</h2>
+            <ul id="event-tasks" class="tool-list timed-list"></ul>
+          </div>
+        </div>
+        <p id="timed-status" role="status" aria-live="polite"></p>
+        <div id="event-admin" hidden>
+          <h3>Lịch sự kiện</h3>
+          <form id="event-draft">
+            <label for="event-title">Tên sự kiện</label>
+            <input id="event-title" name="title" required minlength="3" maxlength="100">
+            <label for="event-template">Thử thách</label>
+            <select id="event-template" name="template" required></select>
+            <label for="event-target">Số lượt cần hoàn thành</label>
+            <input id="event-target" name="target" type="number" min="1" max="50" value="1" required>
+            <label for="event-start">Mở theo giờ Việt Nam</label>
+            <input id="event-start" name="starts_at" type="datetime-local" step="1" required>
+            <label for="event-end">Đóng theo giờ Việt Nam</label>
+            <input id="event-end" name="ends_at" type="datetime-local" step="1" required>
+            <div class="action-row">
+              <button type="submit" id="event-save">Lưu bản nháp</button>
+              <button type="button" id="event-new">Tạo bản nháp mới</button>
+            </div>
+          </form>
+          <ul id="event-runs" class="tool-list timed-list"></ul>
+          <p id="event-admin-status" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+      <div class="village-workspace">
+        <div class="panel village-panel">
+          <h2>Lưới tọa độ</h2>
+          <p id="village-summary"></p>
+          <canvas id="village-map" width="504" height="504" aria-label="Lưới công trình và chướng ngại"></canvas>
+          <p class="map-note">Bấm ô trên lưới để chọn công trình hoặc điền tọa độ.</p>
+        </div>
+        <div class="panel village-panel">
+          <h2>Công trình và thợ xây</h2>
+          <p id="workers"></p>
+          <form id="village-form">
+            <label for="object-choice">Công trình trong làng</label>
+            <select id="object-choice"></select>
+            <p id="object-detail"></p>
+            <div class="action-row">
+              <button type="button" id="collect">Thu tài nguyên</button>
+              <button type="button" id="upgrade">Nâng cấp</button>
+            </div>
+            <label for="build-choice">Công trình muốn đặt</label>
+            <select id="build-choice"></select>
+            <div class="coordinate-row">
+              <label>Cột (X)<input id="tile-x" type="number" min="0" max="41" value="0" required></label>
+              <label>Hàng (Y)<input id="tile-y" type="number" min="0" max="41" value="0" required></label>
+            </div>
+            <div class="action-row">
+              <button type="button" id="build">Đặt công trình</button>
+              <button type="button" id="move">Di chuyển</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <section id="village-tools" class="village-workspace" aria-label="Vật phẩm và thợ xây">
+        <div class="panel village-panel">
+          <h2>Kho vật phẩm</h2>
+          <button type="button" id="starter-items">Nhận túi vật phẩm khởi đầu</button>
+          <ul id="village-items" class="tool-list"></ul>
+          <h3>Thưởng dọn chướng ngại</h3>
+          <p id="clear-experience"></p>
+          <ul id="clear-rewards" class="tool-list"></ul>
+        </div>
+        <div class="panel village-panel">
+          <h2>Vật cản và thợ xây</h2>
+          <div class="tool-controls">
+            <label for="obstacle-choice">Chướng ngại</label>
+            <select id="obstacle-choice"></select>
+            <p id="obstacle-cost"></p>
+            <button type="button" id="clear-obstacle">Dọn chướng ngại</button>
+            <p id="builder-offer"></p>
+            <button type="button" id="buy-builder">Đặt Nhà Thợ Xây</button>
+            <label for="finish-choice">Việc muốn hoàn thành nhanh</label>
+            <select id="finish-choice"></select>
+            <button type="button" id="quote-finish">Xem giá G</button>
+            <p id="finish-price"></p>
+            <button type="button" id="quick-finish" hidden>Xác nhận dùng G</button>
+          </div>
+        </div>
+      </section>
+      <p id="tools-status" role="status" aria-live="polite"></p>
+      <div class="village-workspace">
+        <div class="panel village-panel">
+          <h2>Huấn luyện, phép và nghiên cứu</h2>
+          <p id="production-capacity"></p>
+          <form id="production-form">
+            <label for="production-action">Công việc</label>
+            <select id="production-action">
+              <option value="train">Huấn luyện quân</option>
+              <option value="brew">Chế phép</option>
+              <option value="research">Nghiên cứu</option>
+            </select>
+            <label for="production-option">Đơn vị hoặc phép</label>
+            <select id="production-option"></select>
+            <label for="production-quantity">Số lượng</label>
+            <input id="production-quantity" type="number" min="1" max="50" value="1" required>
+            <p id="production-detail"></p>
+            <button type="submit" id="production-submit">Đưa vào hàng đợi</button>
+          </form>
+        </div>
+        <div class="panel village-panel">
+          <h2>Quân, phép và hàng đợi</h2>
+          <p id="inventory"></p>
+          <p id="research-levels"></p>
+          <ul id="production-jobs"></ul>
+        </div>
+      </div>
+      <section id="pve" class="panel village-panel" aria-labelledby="pve-title">
+        <div class="pve-header">
+          <div><h2 id="pve-title">Tập trận PvE</h2><p id="pve-progress"></p></div>
+          <div class="pve-controls">
+            <label for="pve-army">Đội hình</label>
+            <select id="pve-army"><option value="trial">Quân tập trận</option><option value="owned">Quân trong làng</option></select>
+            <button type="button" id="pve-start">Vào trận</button>
+          </div>
+        </div>
+        <div id="pve-field" hidden>
+          <div class="pve-score">
+            <strong id="pve-stars" aria-label="Số sao"></strong>
+            <span id="pve-destruction"></span>
+            <span id="pve-time"></span>
+            <button type="button" id="pve-end">Kết thúc trận</button>
+          </div>
+          <canvas id="pve-map" width="720" height="576" aria-label="Bản đồ chiến trường PvE"></canvas>
+          <form id="pve-deploy">
+            <label for="pve-unit">Quân thả</label>
+            <select id="pve-unit"></select>
+            <div class="coordinate-row">
+              <label>Cột (X)<input id="pve-x" type="number" min="0" max="19" value="0" required></label>
+              <label>Hàng (Y)<input id="pve-y" type="number" min="0" max="15" value="0" required></label>
+            </div>
+            <button type="submit" id="pve-send">Thả quân</button>
+            <p class="map-note">Bấm vùng xanh ở rìa bản đồ hoặc nhập tọa độ để thả quân.</p>
+          </form>
+        </div>
+        <p id="pve-status" role="status" aria-live="polite"></p>
+      </section>
+      <section id="raid" class="panel village-panel" aria-labelledby="raid-title">
+        <div class="pve-header">
+          <div><h2 id="raid-title">Công thành PvP</h2><p id="raid-progress"></p><p id="raid-target" hidden></p></div>
+          <div class="pve-controls">
+            <select id="raid-army" aria-label="Đội hình" hidden><option value="owned">Quân trong làng</option></select>
+            <button type="button" id="raid-start" disabled>Tìm đối thủ</button>
+          </div>
+        </div>
+        <div id="raid-field" hidden>
+          <div class="pve-score">
+            <strong id="raid-stars" aria-label="Số sao"></strong>
+            <span id="raid-destruction"></span>
+            <span id="raid-time"></span>
+            <button type="button" id="raid-end">Kết thúc trận</button>
+          </div>
+          <canvas id="raid-map" width="720" height="576" aria-label="Bản đồ căn cứ đối thủ"></canvas>
+          <form id="raid-deploy">
+            <label for="raid-unit">Quân thả</label>
+            <select id="raid-unit"></select>
+            <div class="coordinate-row">
+              <label>Cột (X)<input id="raid-x" type="number" min="0" max="19" value="0" required></label>
+              <label>Hàng (Y)<input id="raid-y" type="number" min="0" max="15" value="0" required></label>
+            </div>
+            <button type="submit" id="raid-send">Thả quân</button>
+            <p class="map-note">Bấm vùng xanh ở rìa bản đồ hoặc nhập tọa độ để thả quân.</p>
+          </form>
+        </div>
+        <p id="raid-status" role="status" aria-live="polite"></p>
+        <div class="raid-details">
+          <details open><summary>Nhật ký công thủ</summary><ul id="raid-history"></ul></details>
+          <details><summary>Bảng Cúp</summary><ol id="raid-leaderboard"></ol></details>
+        </div>
+      </section>
+      <section id="clan" class="panel village-panel" aria-labelledby="clan-title">
+        <h2 id="clan-title">Bang hội</h2>
+        <div id="clan-entrance" class="village-workspace">
+          <form id="clan-create">
+            <label for="clan-name">Tên bang mới</label>
+            <input id="clan-name" name="name" minlength="3" maxlength="80" required>
+            <label for="clan-policy">Cách gia nhập</label>
+            <select id="clan-policy" name="join_policy">
+              <option value="open">Tham gia ngay</option><option value="approval">Duyệt đơn</option><option value="closed">Đóng</option>
+            </select>
+            <button type="submit">Tạo bang</button>
+          </form>
+          <form id="clan-join">
+            <label for="clan-directory">Bang có thể gia nhập</label>
+            <select id="clan-directory" name="clan_id" required></select>
+            <button type="submit">Gia nhập hoặc gửi đơn</button>
+          </form>
+        </div>
+        <div id="clan-member" hidden>
+          <p id="clan-info"></p>
+          <div class="village-workspace">
+            <div>
+              <h3>Thành viên</h3><ul id="clan-roster"></ul>
+              <details id="clan-applications" hidden open>
+                <summary>Đơn gia nhập</summary><ul id="clan-applicants"></ul>
+              </details>
+              <button id="clan-leave" type="button">Rời bang</button>
+            </div>
+            <div>
+              <h3>Quân viện</h3><p id="clan-aid"></p>
+              <div class="action-row">
+                <button id="clan-request-attack" type="button">Xin quân công</button>
+                <button id="clan-request-defense" type="button">Xin quân thủ</button>
+              </div>
+              <form id="clan-donate">
+                <label for="clan-request-list">Yêu cầu của thành viên</label>
+                <select id="clan-request-list" required></select>
+                <label for="clan-donate-unit">Quân trong kho</label>
+                <select id="clan-donate-unit" required></select>
+                <label for="clan-donate-qty">Số lượng</label>
+                <input id="clan-donate-qty" type="number" min="1" max="50" value="1" required>
+                <button type="submit">Gửi viện binh</button>
+              </form>
+              <ul id="clan-own-requests"></ul>
+            </div>
+          </div>
+        </div>
+        <p id="clan-status" role="status" aria-live="polite"></p>
+      </section>
+      <section id="war" class="panel village-panel" aria-labelledby="war-title">
+        <div class="pve-header">
+          <div><h2 id="war-title">Bang chiến</h2><p id="war-progress"></p><p id="war-target" hidden></p></div>
+          <div class="pve-controls">
+            <label for="war-size">Số người mỗi bên</label>
+            <select id="war-size"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+            <button type="button" id="war-queue" disabled>Tìm bang đối thủ</button>
+            <button type="button" id="war-leave-queue" hidden>Rời hàng ghép</button>
+          </div>
+        </div>
+        <div class="pve-controls">
+          <label for="war-opponent">Làng đối phương</label>
+          <select id="war-opponent" disabled></select>
+          <select id="war-army" aria-label="Đội hình" hidden><option value="owned">Quân trong làng</option></select>
+          <button type="button" id="war-start" disabled>Tấn công</button>
+        </div>
+        <div id="war-field" hidden>
+          <div class="pve-score">
+            <strong id="war-stars" aria-label="Số sao"></strong>
+            <span id="war-destruction"></span><span id="war-time"></span>
+            <button type="button" id="war-end">Kết thúc trận</button>
+          </div>
+          <canvas id="war-map" width="720" height="576" aria-label="Bản đồ bang chiến"></canvas>
+          <form id="war-deploy">
+            <label for="war-unit">Quân thả</label><select id="war-unit"></select>
+            <div class="coordinate-row">
+              <label>Cột (X)<input id="war-x" type="number" min="0" value="0" required></label>
+              <label>Hàng (Y)<input id="war-y" type="number" min="0" value="0" required></label>
+            </div>
+            <button type="submit" id="war-send">Thả quân</button>
+          </form>
+        </div>
+        <p id="war-status" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+    <p id="status" role="status" aria-live="polite">Đang kiểm tra phiên đăng nhập…</p>
+  </main>
+</body>
+</html>
