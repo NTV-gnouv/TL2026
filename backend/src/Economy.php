@@ -146,6 +146,45 @@ function collectMine(PDO $db, array &$village, array $object, int $now, string $
     return ['action' => 'collect', 'object_id' => $object['id'], 'resource' => $field, 'amount' => $amount];
 }
 
+// One straight row, paid once inside changeVillage's locked transaction.
+function buildWallRow(PDO $db, array &$village, array $body, string $key, int $now): array
+{
+    $base = (int) $village['id'];
+    $x = $body['x'] ?? null;
+    $y = $body['y'] ?? null;
+    $n = $body['count'] ?? null;
+    $dx = $body['dx'] ?? null;
+    $dy = $body['dy'] ?? null;
+    requireEconomy(is_int($x) && is_int($y) && is_int($n) && $n > 0
+        && in_array([$dx, $dy], [[1,0], [-1,0], [0,1], [0,-1]], true)
+        && $n <= ($dx ? $village['map_width'] : $village['map_height']), 'Hàng tường không hợp lệ.', 422);
+    $wall = catalogAttributes($db, 'WAL_1', 1);
+    $hallLevel = (int) dbQuery($db, "SELECT level FROM base_objects WHERE base_id = ? AND code = 'TOW_1'", [$base])->fetchColumn();
+    $hall = catalogAttributes($db, 'TOW_1', $hallLevel);
+    requireEconomy($wall && $wall['buildTime'] === 0 && $wall['width'] === 1 && $wall['height'] === 1
+        && $hallLevel >= $wall['townHallLevelRequired'], 'Cần nâng cấp Nhà Chính để xây tường.');
+    $owned = (int) dbQuery($db, "SELECT COUNT(*) FROM base_objects WHERE base_id = ? AND code = 'WAL_1'", [$base])->fetchColumn();
+    requireEconomy($owned + $n <= ($hall['WAL_1'] ?? 0), 'Vượt số tường được phép ở cấp Nhà Chính này.');
+    freeBuilder($db, $base);
+    requireFootprint($db, $village, $x, $y, $wall);
+    requireFootprint($db, $village, min($x, $x+($n-1)*$dx), min($y, $y+($n-1)*$dy),
+        ['width' => $dx ? $n : 1, 'height' => $dy ? $n : 1]);
+    foreach (RESOURCE_FIELDS as $field => $_) $wall[$field] = (int) ($wall[$field] ?? 0) * $n;
+    payBuildingCost($db, $village, $wall, $key, 'build');
+    $ids = [];
+    for ($i = 0; $i < $n; ++$i) {
+        dbQuery($db, "INSERT INTO base_objects (base_id,category,code,level,tile_x,tile_y,resource_updated_at)
+            VALUES (?, 'building', 'WAL_1', 1, ?, ?, FROM_UNIXTIME(?))", [$base, $x, $y, $now]);
+        $id = (int) $db->lastInsertId();
+        $ids[] = $id;
+        writeFootprint($db, $base, $id, $x, $y, 1, 1);
+        recordGameplayEvent($db, $base, 'building_completed', 'build:' . $id, $now);
+        $x += $dx;
+        $y += $dy;
+    }
+    return ['action'=>'build_walls', 'object_ids'=>$ids, 'count'=>$n, 'gold'=>$wall['gold']];
+}
+
 function villageAction(PDO $db, array &$village, array $body, string $key, int $now): array
 {
     $action = $body['action'] ?? null;
@@ -247,13 +286,21 @@ function changeVillage(PDO $db, int $accountId, array $body): array
         $result = json_decode($prior['result'], true, 512, JSON_THROW_ON_ERROR);
     } else {
         $baseId = (int) $village['id'];
+        $step = guidedStep(tutorialState($db, $baseId));
+        checkGuidedAction($step, $body);
+        if ($step === 'guided_hall' && ($body['action'] ?? '') === 'upgrade') {
+            requireEconomy(ownObject($db, $baseId, $body['object_id'] ?? null)['code'] === 'TOW_1', 'Hãy nâng Nhà Chính.');
+        }
         $result = match ($body['action'] ?? null) {
+            'name_village' => nameVillage($db, $village, $body),
             'train', 'brew', 'research' => startProduction($db, $village, $body, $key, $now),
+            'buy_essence' => buyEssence($db, $village, $body, $key),
             'starter_items' => grantStarterItems($db, $baseId),
             'use_item' => useVillageItem($db, $village, $body, $key, $now),
             'clear' => startObstacleClear($db, $village, $body, $key, $now),
             'claim_obstacle' => claimObstacleReward($db, $village, $body),
             'buy_builder' => buyBuilderHut($db, $village, $body, $key),
+            'build_walls' => buildWallRow($db, $village, $body, $key, $now),
             'quote_finish' => quoteBuilderFinish($db, $baseId, $body, $now),
             'quick_finish' => quickFinishBuilder($db, $village, $body, $key, $now),
             'claim_timed' => claimTimedObjective($db, $village, $body),

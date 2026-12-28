@@ -110,14 +110,37 @@ function jobSignature(array $job): string
     return hash('sha256', json_encode($job, JSON_THROW_ON_ERROR));
 }
 
+// APK 7.6.12, Utility::getCostToBuyTime and calculateExchangeCost.
+// The original client interpolates using single-precision arithmetic, then floors.
+function builderFinishPrice(int $seconds): int
+{
+    if ($seconds <= 0) return 0;
+    $weeks = intdiv($seconds, 604800);
+    $rest = $seconds % 604800;
+    $base = $weeks * 2000;
+    if (!$rest) return $base;
+    if ($rest <= 60) return $base + 2;
+    $single = static fn(float $n): float => unpack('f', pack('f', $n))[1];
+    $start = 60;
+    $cost = 2;
+    foreach ([3600 => 40, 86400 => 520, 604800 => 2000] as $end => $price) {
+        if ($rest <= $end) {
+            $product = $single(($price - $cost) * ($rest - $start));
+            return $base + (int) floor($single($cost + $single($product / ($end - $start))));
+        }
+        $start = $end;
+        $cost = $price;
+    }
+    throw new LogicException('Invalid time interval');
+}
+
 function quoteBuilderFinish(PDO $db, int $baseId, array $body, int $now): array
 {
     $job = builderJob($db, $baseId, $body['object_id'] ?? null);
     $remaining = $job['finished_epoch'] - $now;
     requireEconomy($remaining > 0, 'Việc thợ xây đã hoàn thành.');
     $rule = villageRule($db, 'BuilderFinishV1');
-    $interval = max(1, (int) $rule['seconds_per_g']);
-    $price = intdiv($remaining - 1, $interval) + 1;
+    $price = builderFinishPrice($remaining);
     $expiry = min($job['finished_epoch'], $now + (int) $rule['quote_seconds']);
     $token = bin2hex(random_bytes(32));
     dbQuery($db, 'INSERT INTO builder_finish_quotes (base_id, object_id, quote_hash, job_signature, price_g, expires_at)
@@ -125,7 +148,7 @@ function quoteBuilderFinish(PDO $db, int $baseId, array $body, int $now): array
         ON DUPLICATE KEY UPDATE object_id = VALUES(object_id), quote_hash = VALUES(quote_hash),
         job_signature = VALUES(job_signature), price_g = VALUES(price_g), expires_at = VALUES(expires_at)',
         [$baseId, $job['object_id'], hash('sha256', $token), jobSignature($job), $price, $expiry]);
-    return ['action' => 'quote_finish', 'object_id' => $job['object_id'], 'quote' => $token, 'price_g' => $price, 'expires_at' => $expiry];
+    return ['action' => 'quote_finish', 'object_id' => $job['object_id'], 'quote' => $token, 'remaining' => $remaining, 'price_g' => $price, 'expires_at' => $expiry];
 }
 
 function quickFinishBuilder(PDO $db, array &$village, array $body, string $key, int $now): array
@@ -140,11 +163,13 @@ function quickFinishBuilder(PDO $db, array &$village, array $body, string $key, 
     $job = builderJob($db, $baseId, $quote['object_id']);
     requireEconomy(hash_equals(strtolower($quote['job_signature']), jobSignature($job)),
         'Việc thợ xây đã thay đổi. Hãy lấy báo giá mới.');
-    applyResource($db, $village, 'premium_g', -(int) $quote['price_g'], $key, 'quick_finish');
+    $price = min((int) $quote['price_g'], builderFinishPrice($job['finished_epoch'] - $now));
+    requireEconomy($price > 0, 'Việc thợ xây đã hoàn thành.');
+    applyResource($db, $village, 'premium_g', -$price, $key, 'quick_finish');
     dbQuery($db, 'UPDATE builder_jobs SET finishes_at = FROM_UNIXTIME(?) WHERE base_id = ? AND object_id = ?',
         [$now, $baseId, $job['object_id']]);
     dbQuery($db, 'DELETE FROM builder_finish_quotes WHERE base_id = ?', [$baseId]);
-    return ['action' => 'quick_finish', 'object_id' => $job['object_id'], 'price_g' => $quote['price_g']];
+    return ['action' => 'quick_finish', 'object_id' => $job['object_id'], 'price_g' => $price];
 }
 
 function builderToolView(PDO $db, int $baseId): array

@@ -64,6 +64,7 @@ function stepUnitSkirmish(array $map, array $buildings, array &$fighters, array 
             }
         }
         if ($target !== null) {
+            $unit['strike'] = ['tick' => $tick, 'x' => $enemies[$target]['x'] + 0.5, 'y' => $enemies[$target]['y'] + 0.5];
             $enemies[$target]['hp'] = max(0, $enemies[$target]['hp'] - $unit['damage']);
             $unit['next_tick'] = $tick + $unit['attack_ticks'];
             $fields = [];

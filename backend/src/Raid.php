@@ -59,7 +59,7 @@ function protectionState(PDO $db, int $baseId): array
 function raidEligible(PDO $db, int $baseId, int $now): bool
 {
     $protection = protectionState($db, $baseId);
-    return max((int) $protection['shield_until'], (int) $protection['guard_until']) <= $now
+    return !guidedStep(tutorialState($db, $baseId)) && max((int) $protection['shield_until'], (int) $protection['guard_until']) <= $now
         && dbQuery($db, "SELECT 1 FROM battles WHERE defender_base_id = ? AND mode = 'raid' AND ended_at IS NULL LIMIT 1",
             [$baseId])->fetchColumn() === false;
 }
@@ -69,7 +69,9 @@ function raidCandidates(PDO $db, int $baseId): array
     return dbQuery($db, "SELECT candidate.id FROM bases candidate
         JOIN bases attacker ON attacker.id = ?
         LEFT JOIN base_protection p ON p.base_id = candidate.id
+        LEFT JOIN starter_tutorials tutorial ON tutorial.base_id=candidate.id
         WHERE candidate.id <> attacker.id
+          AND (tutorial.base_id IS NULL OR tutorial.post_stage IN ('buy_builder','build_gold_storage','build_elixir_storage','train_troops','upgrade_hall','done'))
           AND (p.shield_until IS NULL OR p.shield_until <= UTC_TIMESTAMP(3))
           AND (p.guard_until IS NULL OR p.guard_until <= UTC_TIMESTAMP(3))
           AND NOT EXISTS (
@@ -255,8 +257,8 @@ function raidReplay(PDO $db, int $accountId, mixed $input, bool $shared = false)
         'Không tìm thấy bản xem lại.', 404);
     $frames = [];
     $capture = static function (int $elapsed, array $score, array $buildings, array $units, array $defenders) use (&$frames): void {
-        $buildingFields = array_flip(['x', 'y', 'w', 'h', 'kind', 'hp', 'max_hp']);
-        $unitFields = array_flip(['x', 'y', 'code', 'hp', 'max_hp']);
+        $buildingFields = array_flip(['x', 'y', 'w', 'h', 'kind', 'code', 'level', 'hp', 'max_hp']);
+        $unitFields = array_flip(['id', 'x', 'y', 'code', 'hp', 'max_hp']);
         $visibleUnits = static fn (array $units): array => array_values(array_map(
             static fn (array $unit): array => array_intersect_key($unit, $unitFields),
             array_filter($units, static fn (array $unit): bool => $unit['hp'] > 0),
@@ -326,6 +328,7 @@ function raidView(array $battle, array $state): array
     $map = json_decode($battle['defense_snapshot'], true, 512, JSON_THROW_ON_ERROR);
     $setup = json_decode($battle['attacker_snapshot'], true, 512, JSON_THROW_ON_ERROR);
     $view['opponent'] = $map['opponent'];
+    $view['loot_caps'] = $map['loot_caps'] ?? null;
     $view['fee_gold'] = $setup['fee_gold'];
     $view['rewards']['dark_elixir'] = $battle['loot_dark_elixir'];
     $view['trophy_delta'] = $battle['attacker_trophy_delta'];
@@ -375,6 +378,7 @@ function raidAction(PDO $db, int $accountId, array $body): array
     $baseId = raidBaseId($db, $accountId);
     [$key, $hash] = raidCommandKey($body);
     if ($action === 'start') {
+        requireEconomy(!guidedStep(tutorialState($db, $baseId)), 'Hãy hoàn thành hướng dẫn trước.');
         return ['battle' => openRaid($db, $baseId, $key, $hash)];
     }
 
@@ -420,11 +424,28 @@ function raidStatus(PDO $db, int $accountId): array
         r.loot_gold, r.loot_elixir, r.loot_dark_elixir,
         CASE WHEN r.attacker_base_id = ? THEN 'attack' ELSE 'defense' END AS direction,
         CASE WHEN r.attacker_base_id = ? THEN r.attacker_trophy_delta ELSE r.defender_trophy_delta END AS trophy_delta,
-        opponent.name AS opponent_name
+        opponent.name AS opponent_name, opponent.trophies AS opponent_trophies, UNIX_TIMESTAMP(r.ended_at) AS ended_ts
         FROM battles r JOIN bases opponent
           ON opponent.id = CASE WHEN r.attacker_base_id = ? THEN r.defender_base_id ELSE r.attacker_base_id END
         WHERE r.mode = 'raid' AND r.ended_at IS NOT NULL AND (r.attacker_base_id = ? OR r.defender_base_id = ?)
         ORDER BY r.ended_at DESC, r.id DESC LIMIT 10", array_fill(0, 5, $baseId))->fetchAll();
+    if ($history) {
+        $ids = array_column($history, 'id');
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $used = [];
+        $armies = [];
+        foreach (dbQuery($db, "SELECT battle_id,attacker_snapshot FROM battle_setup WHERE battle_id IN ($marks)", $ids)->fetchAll() as $setup) {
+            $armies[$setup['battle_id']] = array_column(json_decode($setup['attacker_snapshot'], true)['army'], null, 'key');
+        }
+        foreach (dbQuery($db, "SELECT battle_id, JSON_VALUE(payload,'$.unit_key') AS troop, COUNT(*) AS qty
+            FROM battle_commands WHERE battle_id IN ($marks) AND action='deploy_troop'
+            GROUP BY battle_id, troop", $ids)->fetchAll() as $row) {
+            $unit = $armies[$row['battle_id']][$row['troop']] ?? null;
+            if ($unit) $used[$row['battle_id']][] = ['code'=>$unit['code'],'level'=>$unit['level'],'quantity'=>$row['qty']];
+        }
+        foreach ($history as &$entry) $entry['used'] = $used[$entry['id']] ?? [];
+        unset($entry);
+    }
     return [
         'battle' => $battle, 'protection' => protectionState($db, $baseId),
         'trophies' => (int) dbQuery($db, 'SELECT trophies FROM bases WHERE id = ?', [$baseId])->fetchColumn(),

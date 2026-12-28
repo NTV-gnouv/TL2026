@@ -56,7 +56,8 @@ function itemView(PDO $db, int $baseId, int $now): array
     }
     unset($item);
     return [
-        'entries' => $items,
+        'entries' => $items, 'batch_use' => true,
+        'essence' => ['price' => ESSENCE_G, 'quantity' => (int) dbQuery($db, "SELECT COALESCE(SUM(quantity),0) FROM player_items WHERE base_id = ? AND config_code = 'Item' AND item_code = 'ITEM_60'", [$baseId])->fetchColumn()],
         'starter_granted' => readOperationResult($db, $baseId, STARTER_ITEM_GRANT, hash('sha256', STARTER_ITEM_CONFIG)) !== null,
     ];
 }
@@ -75,12 +76,37 @@ function useVillageItem(PDO $db, array &$village, array $body, string $key, int 
     if (!in_array($resource, ['gold', 'elixir', 'dark_elixir'], true) || !is_int($amount) || $amount < 1) {
         throw new RuntimeException('Unsupported item effect.');
     }
+    $count = $body['quantity'] ?? 1;
+    requireEconomy(is_int($count) && $count > 0 && $count <= $row['quantity'], 'Số lượng vượt quá kho.', 422);
+    $amount *= $count;
     requireRewardSpace($db, $village, [$resource => $amount]);
     applyResource($db, $village, $resource, $amount, $key, 'item_use');
-    if ($row['quantity'] === 1) {
+    if ($row['quantity'] === $count) {
         dbQuery($db, 'DELETE FROM player_items WHERE id = ? AND base_id = ?', [$itemId, $village['id']]);
     } else {
-        dbQuery($db, 'UPDATE player_items SET quantity = quantity - 1 WHERE id = ? AND base_id = ?', [$itemId, $village['id']]);
+        dbQuery($db, 'UPDATE player_items SET quantity = quantity - ? WHERE id = ? AND base_id = ?', [$count, $itemId, $village['id']]);
     }
     return ['action' => 'use_item', 'item_id' => $itemId, 'resource' => $resource, 'amount' => $amount];
+}
+
+// ITEM_60 in localization_vn. The supplied shop shows 340 G for 17 and 800 G for 40.
+const ESSENCE_G = 20;
+
+function buyEssence(PDO $db, array &$village, array $body, string $key): array
+{
+    $quantity = $body['quantity'] ?? null;
+    requireEconomy(is_int($quantity) && $quantity > 0 && $quantity <= intdiv($village['premium_g'], ESSENCE_G),
+        'Số lượng không hợp lệ hoặc không đủ G.', 422);
+    $total = ESSENCE_G * $quantity;
+    applyResource($db, $village, 'premium_g', -$total, $key, 'buy_essence');
+    // changeVillage holds the base lock and records the operation in the same transaction.
+    $id = dbQuery($db, "SELECT id FROM player_items WHERE base_id = ? AND config_code = 'Item'
+        AND item_code = 'ITEM_60' AND level = 1 AND expires_at IS NULL LIMIT 1", [$village['id']])->fetchColumn();
+    if ($id === false) {
+        dbQuery($db, "INSERT INTO player_items (base_id,config_code,item_code,quantity,properties)
+            VALUES (?, 'Item', 'ITEM_60', ?, '{}')", [$village['id'], $quantity]);
+    } else {
+        dbQuery($db, 'UPDATE player_items SET quantity = quantity + ? WHERE id = ?', [$quantity, $id]);
+    }
+    return ['action' => 'buy_essence', 'quantity' => $quantity, 'price_g' => $total];
 }

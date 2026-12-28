@@ -122,6 +122,10 @@ function tutorialRequest(PDO $db, int $accountId, bool $start): array
 function tutorialCounterattackOpened(PDO $db, int $baseId, string $mode): void
 {
     $tutorial = tutorialState($db, $baseId);
+    $step = guidedStep($tutorial);
+    if ($step && $tutorial['stage'] === 'complete') {
+        requireEconomy($step === 'second_attack' && $mode === 'owned', 'Hãy thực hiện nhiệm vụ tân thủ trước.');
+    }
     if (!$tutorial || $tutorial['stage'] === 'complete') {
         return;
     }
@@ -166,6 +170,14 @@ function advanceVillageTutorial(PDO $db, array &$village, ?array $tutorial): ?ar
     $supply = $tutorial['post_supply_gold'];
     while (true) {
         $next = match ($stage) {
+            'guided_builder' => count($village['builders']) >= 2 ? 'build_pump' : null,
+            'build_pump' => isset($completed['RES_2']) ? 'oil_store' : null,
+            'oil_store' => isset($completed['STO_2']) ? 'gold_store' : null,
+            'gold_store' => isset($completed['STO_1']) ? 'barracks' : null,
+            'barracks' => isset($completed['BAR_1']) ? 'muster' : null,
+            'muster' => array_sum(array_column(array_filter($village['production']['inventory'],
+                static fn($a) => $a['code'] === 'ARM_1'), 'quantity')) >= 20 ? 'second_attack' : null,
+            'guided_hall' => ($completed['TOW_1'] ?? 0) >= 2 ? 'done' : null,
             'buy_builder' => count($village['builders']) >= 2 ? 'build_gold_storage' : null,
             'build_gold_storage' => isset($completed['STO_1']) ? 'build_elixir_storage' : null,
             'build_elixir_storage' => isset($completed['STO_2']) ? 'train_troops' : null,
@@ -189,7 +201,14 @@ function advanceVillageTutorial(PDO $db, array &$village, ?array $tutorial): ?ar
         }
         $stage = $next;
     }
-    if ($stage === $initial) {
+    if ($stage === 'guided_hall' && !$hallUnderUpgrade && !$tutorial['post_supply_gold']) {
+        $cost = (int) catalogAttributes($db, 'TOW_1', 2)['gold'];
+        $supply = max(0, min($cost, $village['capacity']['gold']) - $village['gold']);
+        if ($supply > 0) {
+            applyResource($db, $village, 'gold', $supply, 'tutorial-upgrade-supply:v1', 'tutorial_upgrade_supply');
+        }
+    }
+    if ($stage === $initial && $supply === $tutorial['post_supply_gold']) {
         return $tutorial;
     }
     dbQuery($db, "UPDATE starter_tutorials SET post_stage = ?, post_supply_gold = ?,
@@ -202,4 +221,42 @@ function hasTrainedForTutorial(PDO $db, int $baseId): bool
 {
     return dbQuery($db, "SELECT 1 FROM objective_events WHERE base_id = ? AND kind = 'troop_completed' LIMIT 1",
         [$baseId])->fetchColumn() !== false;
+}
+
+function guidedStep(?array $tutorial): ?string
+{
+    if (!$tutorial || !in_array($tutorial['post_stage'], ['guided_builder','build_pump','oil_store','gold_store',
+        'barracks','muster','second_attack','name_village','guided_hall'], true)) {
+        return null;
+    }
+    return $tutorial['stage'] === 'complete' ? $tutorial['post_stage'] : $tutorial['stage'];
+}
+
+function checkGuidedAction(?string $step, array $body): void
+{
+    if (!$step) return;
+    $action = $body['action'] ?? '';
+    if (in_array($action, ['quote_finish','quick_finish','collect'], true)) return;
+    $allowed = match ($step) {
+        'guided_builder' => $action === 'buy_builder',
+        'muster' => $action === 'train' && ($body['code'] ?? '') === 'ARM_1',
+        'guided_hall' => $action === 'upgrade',
+        'name_village' => $action === 'name_village',
+        default => $action === 'build' && ($body['code'] ?? '') === ([
+            'place_cannon'=>'DEF_1','build_pump'=>'RES_2','oil_store'=>'STO_2',
+            'gold_store'=>'STO_1','barracks'=>'BAR_1',
+        ][$step] ?? null),
+    };
+    requireEconomy($allowed, 'Hãy hoàn thành bước hướng dẫn hiện tại.');
+}
+
+function nameVillage(PDO $db, array &$village, array $body): array
+{
+    requireEconomy(guidedStep(tutorialState($db, $village['id'])) === 'name_village', 'Chưa đến bước đặt tên.');
+    $name = is_string($body['name'] ?? null) ? trim($body['name']) : '';
+    requireEconomy((bool) preg_match('/\A[\p{L}\p{M}\p{N} _.-]{1,80}\z/u', $name), 'Tên làng không hợp lệ.', 422);
+    dbQuery($db, 'UPDATE bases SET name = ? WHERE id = ?', [$name, $village['id']]);
+    $village['name'] = $name;
+    dbQuery($db, "UPDATE starter_tutorials SET post_stage='guided_hall' WHERE base_id=?", [$village['id']]);
+    return ['action'=>'name_village','name'=>$name];
 }

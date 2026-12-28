@@ -81,7 +81,7 @@ Cổng làng có mục **Huấn luyện, phép và nghiên cứu**. Làng mới 
 
 ## Mốc PvE thời gian thực
 
-Trong cổng làng, bấm **Đến trận PvE → Vào trận**. Có thể chọn **Quân tập trận** ngay hoặc chọn **Quân trong làng** để dùng Chiến binh, Cung thủ và Gã khổng lồ đã huấn luyện. Chọn loại quân rồi bấm vào hai hàng ô xanh ngoài rìa. Nút **Kết thúc trận** chốt kết quả hiện tại. Tải lại trang sẽ nối lại trận đang chạy.
+Trong cổng làng, bấm **Đến trận PvE → Vào trận**. Có thể chọn **Quân tập trận** ngay hoặc chọn **Quân trong làng** để dùng Chiến binh, Cung thủ và Gã khổng lồ đã huấn luyện. Chọn loại quân rồi bấm vào vùng xanh ngoài phạm vi bảo vệ của công trình. Nút **Kết thúc trận** chốt kết quả hiện tại. Tải lại trang sẽ nối lại trận đang chạy.
 
 **Đồn tiền tiêu** là màn tập trận mới có mã 1001. Quân tập trận và mức thưởng tham chiếu metadata màn 1 trong XAPK. Bố cục, HP phòng thủ và kích thước lưới được đặt riêng để thử backend. 50 màn gốc vẫn giữ nguyên metadata và bố cục phòng thủ chưa xác minh.
 
@@ -187,7 +187,7 @@ Trong cổng làng, mở **Vật phẩm và thợ xây**. Làng có thể nhận
 
 - **Dọn chướng ngại.** Chọn vật cản trên lưới hoặc danh sách rồi bấm dọn. Chi phí và thời gian lấy từ `Obstacle`. Việc dọn chiếm thợ và giữ ô đến khi hoàn tất. Hoàn tất ghi EXP một lần và giải phóng toàn bộ footprint. Vật cản có thưởng Dầu/Dầu đen tạo một phiếu nhận thưởng; nếu thiếu chỗ chứa, phiếu còn nguyên để nhận lại. Các cấu hình hiện có không định nghĩa G trực tiếp khi dọn.
 - **Mua Nhà Thợ Xây.** Chọn ô trống trên lưới rồi bấm đặt nhà. Giá lần lượt cho thợ thứ 2–5 là 500, 1.000, 2.000 và 4.000 G theo `BuilderHut`. Mua thành công đặt một nhà và mở thêm một thợ ngay. Server kiểm tra lại thứ tự mua, footprint, G và giới hạn năm trước khi ghi.
-- **Hoàn thành nhanh.** Chọn một việc xây, nâng cấp hoặc dọn đang chạy, bấm **Xem giá G** rồi **Xác nhận dùng G**. Công thức bản thử là 1 G cho mỗi phút còn lại làm tròn lên. Báo giá hiệu lực tối đa 15 giây hoặc đến lúc việc hoàn thành, tùy thời điểm nào tới trước. Mỗi làng có một báo giá mới nhất. Báo giá chỉ áp dụng cho đúng việc tại thời điểm phát hành. Nếu việc đã hoàn thành tự nhiên, server từ chối trừ G. Hàng huấn luyện, chế phép và nghiên cứu dùng luồng riêng.
+- **Hoàn thành nhanh.** Chọn một việc xây, nâng cấp hoặc dọn đang chạy, bấm **Xem giá G** rồi **Xác nhận dùng G**. Giá theo Utility::getCostToBuyTime trong APK. Mỗi tuần trọn vẹn tính 2.000 G. Phần dư từ 1 đến 60 giây tính 2 G, sau đó nội suy tuyến tính và làm tròn xuống giữa các mốc 60 giây, 1 giờ, 1 ngày, 7 ngày ứng với 2, 40, 520, 2.000 G. Khi xác nhận lấy giá thấp hơn giữa giá đã báo và giá hiện tại. Báo giá hiệu lực tối đa 15 giây hoặc đến lúc việc hoàn thành, tùy thời điểm nào tới trước. Mỗi làng có một báo giá mới nhất. Báo giá chỉ áp dụng cho đúng việc tại thời điểm phát hành. Nếu việc đã hoàn thành tự nhiên, server từ chối trừ G. Hàng huấn luyện, chế phép và nghiên cứu dùng luồng riêng.
 
 `GET /api/village` trả `items` và `builder_tools`. Các lệnh gửi tới `POST /api/village/action` với `Idempotency-Key`:
 
@@ -268,3 +268,10 @@ Lúc bước nâng Nhà Chính mở, làng nhận một lần số Vàng còn th
 - `uranium_purchase_weeks` dùng mốc Unix UTC do vận hành nhập sau khi xác minh lịch tuần gốc. Chỉ xử lý khi có đúng một khoảng `starts_at <= hiện tại < ends_at`. Migration để trống lịch, do đó host giữ cửa hàng đóng cho người chơi thường. Dữ liệu VIP và giá gói ở đường cửa hàng khác chưa được áp dụng.
 - Cấp kỹ năng lưu theo tài khoản. Người có Nhà Chính cấp 7 và đang trong bang có thể nâng đến cấp bang hiện tại. Giá và giá trị hiệu ứng lấy từ `ClanSkill.json`. Thao tác trừ Uranium cá nhân, không lấy từ quỹ bang. API và portal hiện lưu cấp và hiển thị dữ liệu, chưa áp hiệu ứng vào mô phỏng trận. Chưa xác minh việc reset kỹ năng khi đổi bang, nên việc đổi bang chưa sửa dữ liệu cấp đã học.
 - Áp dụng `uranium_shop_skills.sql` trước khi triển khai. Không nạp lịch thử vào thời điểm phục vụ người chơi.
+
+
+### Xây tường và kho đầy
+
+`POST /api/village/action` nhận `{"action":"build_walls","x":15,"y":16,"dx":1,"dy":0,"count":3}`. Hướng là một trong bốn vectơ đơn vị trên lưới. Cần thợ rảnh như lệnh xây lẻ. Giá, giới hạn và thời gian lấy từ Wall và TownHall. Kiểm tra cả hàng trước khi ghi, khóa theo làng và ghi một lần trừ tiền cho mỗi yêu cầu. Bản chụp trả về `wall_remaining`. Mỏ còn tài nguyên khi hết chỗ sẽ mở menu công trình. Khi còn một phần chỗ trống, lệnh thu để lại phần dư trong mỏ.
+
+Kiểm thử tại máy cục bộ với `node web-android/tests/economy.cjs` từ thư mục gốc khi có Playwright và XAMPP. Bài thử tạo tài khoản riêng.

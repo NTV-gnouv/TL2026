@@ -92,15 +92,20 @@ function villageSnapshot(PDO $db, array $village, int $now): array
         unset($object['attributes'], $object['resource_epoch']);
     }
     unset($object);
+    $village['wall_remaining'] = max(0, (int) ($hall['WAL_1'] ?? 0) - ($owned['WAL_1'] ?? 0));
     $village['buildable_codes'] = [];
     foreach ($hall as $code => $limit) {
         if ($code !== 'TOW_1' && preg_match(CONSTRUCTION_CODE, $code) === 1 && $limit > ($owned[$code] ?? 0)) {
             $village['buildable_codes'][] = $code;
         }
     }
-    $village['builders'] = dbQuery($db, 'SELECT b.slot, j.object_id, j.action, j.target_level, CAST(UNIX_TIMESTAMP(j.finishes_at) AS UNSIGNED) AS finishes_at
+    $village['builders'] = dbQuery($db, 'SELECT b.slot, j.object_id, j.action, j.target_level, CAST(UNIX_TIMESTAMP(j.starts_at) AS UNSIGNED) AS starts_at, CAST(UNIX_TIMESTAMP(j.finishes_at) AS UNSIGNED) AS finishes_at
         FROM builders b LEFT JOIN builder_jobs j ON j.base_id = b.base_id AND j.builder_slot = b.slot
         WHERE b.base_id = ? ORDER BY b.slot', [$village['id']])->fetchAll();
+    foreach ($village['builders'] as &$worker) {
+        if ($worker['object_id']) $worker['finish_price_g'] = builderFinishPrice($worker['finishes_at'] - $now);
+    }
+    unset($worker);
     $village['server_time'] = $now;
     $village['capacity'] = storageCapacity($db, (int) $village['id']);
     $village['uranium'] = uraniumStatus($db, (int) $village['id']);

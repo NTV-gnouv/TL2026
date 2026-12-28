@@ -27,5 +27,5 @@ CREATE TABLE IF NOT EXISTS builder_finish_quotes (
 
 INSERT INTO catalog_rules (code, attributes) VALUES
   ('StarterItemsV1', '{"items":[{"code":"gold_pouch","name":"Túi vàng nhỏ","quantity":1,"resource":"gold","amount":100},{"code":"elixir_pouch","name":"Túi dầu nhỏ","quantity":1,"resource":"elixir","amount":100}]}'),
-  ('BuilderFinishV1', '{"seconds_per_g":60,"quote_seconds":15}')
+  ('BuilderFinishV1', '{"quote_seconds":15}')
 ON DUPLICATE KEY UPDATE code = VALUES(code);

@@ -147,6 +147,10 @@ function finalizePve(PDO $db, array &$village, array &$battle, array $state): vo
         [pveDate($endedMs), $score['stars'], $score['destruction_bp'], (int) $score['hall_destroyed'], $loot['gold'], $loot['elixir'], $battle['id']]);
     if (dbQuery($db, "SELECT 1 FROM battle_commands WHERE battle_id = ? AND action = 'deploy_troop' LIMIT 1",
         [$battle['id']])->fetchColumn() !== false) {
+        if (json_decode($battle['attacker_snapshot'], true)['mode'] === 'owned') {
+            dbQuery($db, "UPDATE starter_tutorials SET post_stage='name_village'
+                WHERE base_id=? AND stage='complete' AND post_stage='second_attack'", [$baseId]);
+        }
         recordGameplayEvent($db, $baseId, 'pve_completed', 'pve:' . $battle['id'], intdiv($endedMs, 1000));
     }
     tutorialCounterattackWon($db, $village, (int) $battle['id'], $score['stars']);
@@ -163,7 +167,9 @@ function pveView(?array $battle, ?array $state): ?array
     }
     $setup = json_decode($battle['attacker_snapshot'], true, 512, JSON_THROW_ON_ERROR);
     $map = json_decode($battle['defense_snapshot'], true, 512, JSON_THROW_ON_ERROR);
+    $map['buildings'] = $state['buildings'];
     return $state + [
+        'deployment_blocked' => deploymentRows($map),
         'id' => $battle['id'], 'status' => $battle['ended_at'] === null ? 'active' : 'finished',
         'army_mode' => $setup['mode'], 'army' => $setup['army'],
         'width' => $map['width'], 'height' => $map['height'], 'duration_ms' => PVE_DURATION_MS,
@@ -187,8 +193,12 @@ function pveStatus(PDO $db, int $accountId): array
     }
     $progress = dbQuery($db, 'SELECT best_stars, best_destruction_bp, reward_claimed_at
         FROM campaign_progress WHERE base_id = ? AND stage_id = ?', [$baseId, PRACTICE_STAGE])->fetch();
+    $layout = json_decode($stage['defense_layout'], true, 512, JSON_THROW_ON_ERROR);
+    $preview = ['deployment_blocked' => deploymentRows($layout), 'width' => $layout['width'], 'height' => $layout['height'], 'buildings' => $layout['buildings'],
+        'trial' => battleArmy($db, $baseId, 'trial', $stage), 'owned' => battleArmy($db, $baseId, 'owned', $stage)];
     $db->commit();
     return [
+        'preview' => $preview,
         'stage' => array_intersect_key($stage, array_flip(['id', 'display_code', 'gold_reward', 'elixir_reward'])),
         'battle' => pveView($battle, $state),
         'progress' => $progress ?: null,
@@ -211,6 +221,21 @@ function startPractice(PDO $db, array &$village, array $body, int $now): int
     requireEconomy(!activeOutgoing($db, $baseId), 'Hãy kết thúc trận đang đánh trước khi bắt đầu.');
     $stage = practiceStage($db);
     $army = battleArmy($db, $baseId, $mode, $stage);
+    if (array_key_exists('selection', $body)) {
+        $selection = $body['selection'] instanceof stdClass ? (array) $body['selection'] : $body['selection'];
+        requireEconomy(is_array($selection) && $selection, 'Chọn quân trước khi vào trận.', 422);
+        $chosen = [];
+        foreach ($army as $row) {
+            $key = $row['key'];
+            if (!array_key_exists($key, $selection)) continue;
+            $n = $selection[$key];
+            requireEconomy(is_int($n) && $n > 0 && $n <= $row['quantity'], 'Số quân không hợp lệ.', 422);
+            $row['quantity'] = $n;
+            $chosen[] = $row;
+        }
+        requireEconomy(count($chosen) === count($selection), 'Đội hình không còn hợp lệ.', 422);
+        $army = $chosen;
+    }
     requireEconomy($army !== [], 'Cần Chiến binh, Cung thủ hoặc Gã khổng lồ đã huấn luyện.');
     dbQuery($db, "INSERT INTO battles (attacker_base_id, mode, stage_code, defense_snapshot, engine_version, started_at)
         VALUES (?, 'campaign', ?, ?, ?, ?)",
@@ -233,12 +258,9 @@ function writePveCommand(PDO $db, array $battle, array $state, array $body, int 
         $x = $body['x'] ?? null;
         $y = $body['y'] ?? null;
         $map = json_decode($battle['defense_snapshot'], true, 512, JSON_THROW_ON_ERROR);
+        $map['buildings'] = $state['buildings'];
         requireEconomy(is_int($x) && is_int($y) && isDeploymentTile($map, $x, $y),
-            'Chỉ thả quân trong hai hàng ô ngoài rìa.', 422);
-        foreach ($state['buildings'] as $building) {
-            requireEconomy($building['hp'] <= 0 || gridDistance($x, $y, $building) > 0,
-                'Ô thả đang có công trình.', 422);
-        }
+            'Hãy thả quân bên ngoài vùng bảo vệ công trình.', 422);
         requireEconomy(is_string($unitKey) && ($state['remaining'][$unitKey] ?? 0) > 0, 'Loại quân này đã hết.');
         $payload = ['unit_key' => $unitKey, 'x' => $x, 'y' => $y];
         $setup = json_decode($battle['attacker_snapshot'], true, 512, JSON_THROW_ON_ERROR);

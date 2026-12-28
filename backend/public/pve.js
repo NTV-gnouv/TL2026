@@ -1,3 +1,4 @@
+import {deploymentGrid} from './play/deployment.js';
 export function createBattlePanel(api, refreshVillage, mode = 'pve') {
     const isRaid = mode === 'raid';
     const isWar = mode === 'war';
@@ -146,6 +147,7 @@ export function createBattlePanel(api, refreshVillage, mode = 'pve') {
     function deploy(x, y) {
         const unitKey = element('pve-unit').value;
         if (!battle || battle.status !== 'active' || !unitKey || !battle.remaining[unitKey]) return;
+        if (deploymentGrid(battle)[y]?.[x] !== '0') return message('Hãy chọn ô màu xanh ngoài vùng bảo vệ.');
         send({ action: 'deploy_troop', battle_id: battle.id, unit_key: unitKey, x, y });
     }
 
@@ -381,10 +383,12 @@ export function drawMap(canvas, battle) {
     ctx.fillStyle = '#454438';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#425b40';
-    ctx.fillRect(0, 0, canvas.width, tileH * 2);
-    ctx.fillRect(0, canvas.height - tileH * 2, canvas.width, tileH * 2);
-    ctx.fillRect(0, 0, tileW * 2, canvas.height);
-    ctx.fillRect(canvas.width - tileW * 2, 0, tileW * 2, canvas.height);
+    const rows = battle.deployment_blocked || (battle.status ? deploymentGrid(battle) : []);
+    rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+            if (row[x] === '0') ctx.fillRect(x * tileW, y * tileH, tileW, tileH);
+        }
+    });
     ctx.strokeStyle = '#dce2bc38';
     ctx.beginPath();
     for (let x = 0; x <= battle.width; x++) {

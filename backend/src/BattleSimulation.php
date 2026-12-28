@@ -12,10 +12,32 @@ function gridDistance(int $x, int $y, array $building): int
         + max($building['y'] - $y, $y - ($building['y'] + $building['h'] - 1), 0);
 }
 
+// RangeMap::setBuilding visits [-1,width] × [-1,height] on the city grid.
+// Recompute the union from live buildings so removing one never opens an overlap.
+function deploymentRows(array $map): array
+{
+    $w = $map['width'];
+    $h = $map['height'];
+    $rows = array_fill(0, $h, str_repeat('0', $w));
+    foreach ($map['buildings'] as $b) {
+        if ($b['hp'] <= 0 || str_starts_with($b['code'] ?? '', 'TRA_')) {
+            continue;
+        }
+        $start = max(0, $b['x'] - 1);
+        $end = min($w, $b['x'] + $b['w'] + 1);
+        if ($end <= $start) continue;
+        $mask = str_repeat('1', $end - $start);
+        for ($y = max(0, $b['y'] - 1); $y < min($h, $b['y'] + $b['h'] + 1); $y++) {
+            $rows[$y] = substr_replace($rows[$y], $mask, $start, $end - $start);
+        }
+    }
+    return $rows;
+}
+
 function isDeploymentTile(array $map, int $x, int $y): bool
 {
     return $x >= 0 && $x < $map['width'] && $y >= 0 && $y < $map['height']
-        && ($x < 2 || $y < 2 || $x >= $map['width'] - 2 || $y >= $map['height'] - 2);
+        && deploymentRows($map)[$y][$x] === '0';
 }
 
 function battleStars(int $destroyed, int $total, bool $hall): int
@@ -140,6 +162,7 @@ function stepBattleUnits(array $map, array &$buildings, array &$units, int $tick
         }
         if ($step['next'] === $tile) {
             $target = &$buildings[$step['target']];
+            $unit['strike'] = ['tick' => $tick, 'x' => $target['x'] + $target['w'] / 2, 'y' => $target['y'] + $target['h'] / 2];
             $target['hp'] = max(0, $target['hp'] - $unit['damage']);
             if ($target['hp'] === 0) {
                 $fieldCache = [];
@@ -171,6 +194,8 @@ function stepDefenses(array &$buildings, array &$units, int $tick): void
             }
         }
         if ($target !== null) {
+            // Keep the impact position even if the shot removes the victim.
+            $building['shot'] = ['tick' => $tick, 'x' => $units[$target]['x'] + 0.5, 'y' => $units[$target]['y'] + 0.5];
             $units[$target]['hp'] = max(0, $units[$target]['hp'] - $building['damage']);
             $building['next_tick'] = $tick + $building['cooldown_ticks'];
         }
