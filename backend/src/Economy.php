@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const RESOURCE_FIELDS = ['gold' => 'gold', 'elixir' => 'elixir', 'darkElixir' => 'dark_elixir'];
-const CONSTRUCTION_CODE = '/^(?:TOW|RES|STO|BAR|AMC|DEF|LAB|WAL|TRA|SPF|DAF)_[0-9]+$/D';
+const CONSTRUCTION_CODE = '/^(?:TOW|RES|STO|BAR|AMC|DEF|LAB|WAL|TRA|SPF|DAF|KQB)_[0-9]+$/D';
 
 function catalogAttributes(PDO $db, string $code, int $level): ?array
 {
@@ -119,6 +119,7 @@ function applyResource(PDO $db, array &$village, string $field, int $delta, stri
 
 function payBuildingCost(PDO $db, array &$village, array $config, string $key, string $reason): void
 {
+    payUraniumBuildingCost($db, (int) $village['id'], (int) ($config['uraniumRequired'] ?? 0), $key);
     foreach (RESOURCE_FIELDS as $item => $field) {
         $cost = (int) ($config[$item] ?? 0);
         if ($cost > 0) {

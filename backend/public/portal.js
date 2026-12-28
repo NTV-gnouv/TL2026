@@ -11,6 +11,7 @@ const names = {
     RES_1: 'Mỏ vàng', RES_2: 'Mỏ dầu', RES_3: 'Mỏ dầu đen', TOW_1: 'Nhà Chính',
     STO_1: 'Kho vàng', STO_2: 'Kho dầu', STO_3: 'Kho dầu đen', DEF_1: 'Pháo',
     DEF_2: 'Tháp cung', BAR_1: 'Nhà lính', BAR_2: 'Nhà lính dầu đen', WAL_1: 'Tường',
+    KQB_1: 'Hoàng đế', KQB_2: 'Nữ hoàng', KQB_3: 'Đền thờ', KQB_4: 'Đại Pháp Sư', KQB_5: 'Đại Pháp Sư',
 };
 let mode = 'login';
 let villageState;
@@ -289,6 +290,7 @@ function describeCost(config) {
     const cost = ['gold', 'elixir', 'dark_elixir']
         .filter((key) => config[key] > 0)
         .map((key) => config[key] + ' ' + resources[key].toLowerCase());
+    if (config.uranium > 0) cost.push(config.uranium + ' Uranium');
     return [...cost, config.build_time + ' giây'].join(' · ');
 }
 

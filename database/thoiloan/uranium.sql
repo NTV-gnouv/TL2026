@@ -1,0 +1,23 @@
+USE thoiloan_server;
+
+CREATE TABLE IF NOT EXISTS personal_uranium (
+  base_id BIGINT UNSIGNED PRIMARY KEY,
+  balance INT UNSIGNED NOT NULL DEFAULT 0,
+  FOREIGN KEY (base_id) REFERENCES bases(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS clan_uranium (
+  clan_id BIGINT UNSIGNED PRIMARY KEY,
+  balance INT UNSIGNED NOT NULL DEFAULT 0,
+  FOREIGN KEY (clan_id) REFERENCES clans(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS personal_uranium_ledger (
+  base_id BIGINT UNSIGNED NOT NULL,
+  operation_key VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  amount INT UNSIGNED NOT NULL,
+  balance_after INT UNSIGNED NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (base_id, operation_key),
+  FOREIGN KEY (base_id) REFERENCES bases(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

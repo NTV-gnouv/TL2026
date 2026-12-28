@@ -18,6 +18,7 @@ require __DIR__ . "/src/Clan.php";
 require __DIR__ . "/src/ClanWar.php";
 require __DIR__ . "/src/Expansion.php";
 require __DIR__ . "/src/Arena.php";
+require __DIR__ . "/src/Uranium.php";
 require __DIR__ . "/src/Onboarding.php";
 require __DIR__ . "/src/Items.php";
 require __DIR__ . "/src/BuilderTools.php";
@@ -76,6 +77,7 @@ $routes = [
     '/api/war/action' => 'POST',
     '/api/arena2/teams' => 'GET',
     '/api/arena2/teams/action' => 'POST',
+    '/api/uranium' => 'GET',
     '/api/onboarding/claim' => 'POST',
     '/api/events/manage' => 'POST',
     '/api/tutorial' => 'GET',
@@ -190,6 +192,10 @@ try {
             $account = readAccount($db);
             $response = arenaTeamAction($db, (int) $account['id'], $body);
             break;
+        case '/api/uranium':
+            $account = readAccount($db);
+            $response = uraniumStatus($db, raidBaseId($db, (int) $account['id']));
+            break;
         case '/api/catalog/expansion':
             readAccount($db);
             $mode = $_GET['mode'] ?? null;
@@ -204,6 +210,7 @@ try {
                 CAST(JSON_VALUE(attributes, '$.gold') AS UNSIGNED) AS gold,
                 CAST(JSON_VALUE(attributes, '$.elixir') AS UNSIGNED) AS elixir,
                 CAST(JSON_VALUE(attributes, '$.darkElixir') AS UNSIGNED) AS dark_elixir,
+                CAST(JSON_VALUE(attributes, '$.uraniumRequired') AS UNSIGNED) AS uranium,
                 CAST(JSON_VALUE(attributes, '$.buildTime') AS UNSIGNED) AS build_time,
                 CAST(JSON_VALUE(attributes, '$.townHallLevelRequired') AS UNSIGNED) AS town_hall_required
                 FROM catalog_entries WHERE category IN ('building','obstacle')

@@ -103,6 +103,7 @@ function villageSnapshot(PDO $db, array $village, int $now): array
         WHERE b.base_id = ? ORDER BY b.slot', [$village['id']])->fetchAll();
     $village['server_time'] = $now;
     $village['capacity'] = storageCapacity($db, (int) $village['id']);
+    $village['uranium'] = uraniumStatus($db, (int) $village['id']);
     $village['production'] = productionSnapshot($db, (int) $village['id']);
     $village['tutorial'] = advanceVillageTutorial($db, $village, tutorialState($db, (int) $village['id']));
     $village['onboarding'] = onboardingView($db, $village, $village['capacity']);

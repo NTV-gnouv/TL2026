@@ -258,3 +258,5 @@ Lúc bước nâng Nhà Chính mở, làng nhận một lần số Vàng còn th
 - `GET /api/arena2/teams` trả ba ô đội hình và ô đang chọn. `POST /api/arena2/teams/action` dùng `Idempotency-Key`, nhận `{"action":"save","slot":1,"troops":[{"code":"ARM_1","quantity":2}],"spells":[]}` hoặc `{"action":"select","slot":1}`. Nhà Chính cấp 8 mở chức năng theo `Arena2.json`. Khi lưu, API kiểm tra sức chứa quân và phép theo công trình làng. Lưu đội hình chưa mở ghép trận.
 
 Áp dụng `clan_chat.sql` và `arena_teams.sql` trước khi tải bản backend mới lên host. Bảng chat cần `utf8mb4` để lưu tiếng Việt.
+
+`GET /api/uranium` trả số dư cá nhân, Đền Thờ đã hoàn thành và số dư của bang hiện tại. Các công trình thuộc nhóm Hoàng đế, Nữ hoàng, Đền Thờ và Đại Pháp Sư dùng điều kiện Nhà Chính và chi phí từ danh mục. Chi phí Uranium được ghi sổ cùng giao dịch nâng cấp. Áp dụng `uranium.sql` trước khi triển khai. Phần này chưa cấp Uranium qua cửa hàng, cống hiến hoặc đảo, và chưa mở chiến đấu anh hùng.
