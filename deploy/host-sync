@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PATH="/usr/local/bin:/usr/local/cpanel/3rdparty/bin:/usr/bin:/bin:$PATH"
 
 repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 docroot="$(cd -- "${1:?Pass the existing cPanel document root}" && pwd -P)"
@@ -30,4 +31,5 @@ for file in portal.css portal.js clan.js events.js pve.js api.php index.html .ht
   mv -f -- "$stage/$file" "$docroot/$file"
 done
 printf '%s\n' "$revision" > "$repo/.local/published-revision"
+printf '%s %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$revision" >> "$repo/.local/publish.log"
 printf 'Published %s\n' "$revision"

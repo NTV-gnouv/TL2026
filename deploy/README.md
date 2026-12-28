@@ -37,3 +37,5 @@ Tài liệu cPanel về [triển khai Git bằng cron](https://docs.cpanel.net/k
 ### Khi tên miền dùng một document root cố định
 
 Giữ checkout ngoài document root. Chạy `deploy/host-sync /duong-dan/document-root` trên host thay cho `deploy/sync`. Script cập nhật checkout từ nhánh main và xuất các tệp công khai cùng bộ định tuyến vào document root. Các tệp kết nối và schema ở ngoài web root. Khi cài cron, dùng chính lệnh này với hai đường dẫn tuyệt đối.
+
+Phiên bản đang phục vụ được trả trong trường `revision` của `GET /api/health`. Host ghi thời điểm UTC và commit của mỗi lần xuất bản mới vào `.local/publish.log`.
