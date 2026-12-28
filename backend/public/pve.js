@@ -76,7 +76,7 @@ export function createBattlePanel(api, refreshVillage, mode = 'pve') {
                 const protection = Math.max(shield_until ?? 0, guard_until ?? 0) - server_time;
                 element('pve-progress').textContent = state.trophies + ' Cúp · Phí tìm trận ' + state.search_fee + ' vàng · ' +
                     (protection > 0 ? 'Bảo vệ còn ' + Math.ceil(protection / 60) + ' phút. Tìm được đối thủ sẽ bỏ bảo vệ.' : 'Làng đang mở cho đối thủ tìm trận.');
-                renderList(element('pve-history'), state.history.map((item) =>
+                renderList(element('raid-history'), state.history.map((item) =>
                     (item.direction === 'defense' ? 'Thủ' : 'Công') + ' · ' + item.opponent_name + ' · ' +
                     item.stars + ' sao tấn công · ' + formatDelta(item.trophy_delta) + ' Cúp · ' +
                     item.loot_gold + ' vàng / ' + item.loot_elixir + ' dầu / ' + item.loot_dark_elixir + ' dầu đen'),
