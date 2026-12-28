@@ -16,6 +16,8 @@ require __DIR__ . "/src/Pve.php";
 require __DIR__ . "/src/Raid.php";
 require __DIR__ . "/src/Clan.php";
 require __DIR__ . "/src/ClanWar.php";
+require __DIR__ . "/src/Expansion.php";
+require __DIR__ . "/src/Arena.php";
 require __DIR__ . "/src/Onboarding.php";
 require __DIR__ . "/src/Items.php";
 require __DIR__ . "/src/BuilderTools.php";
@@ -61,6 +63,7 @@ $routes = [
     '/api/village' => 'GET',
     '/api/village/action' => 'POST',
     '/api/catalog/map' => 'GET',
+    '/api/catalog/expansion' => 'GET',
     '/api/pve' => 'GET',
     '/api/pve/action' => 'POST',
     '/api/raid' => 'GET',
@@ -71,6 +74,8 @@ $routes = [
     '/api/clan/action' => 'POST',
     '/api/war' => 'GET',
     '/api/war/action' => 'POST',
+    '/api/arena2/teams' => 'GET',
+    '/api/arena2/teams/action' => 'POST',
     '/api/onboarding/claim' => 'POST',
     '/api/events/manage' => 'POST',
     '/api/tutorial' => 'GET',
@@ -176,6 +181,20 @@ try {
         case '/api/tutorial/defense':
             $account = readAccount($db);
             $response = tutorialRequest($db, (int) $account['id'], $path === '/api/tutorial/defense');
+            break;
+        case '/api/arena2/teams':
+            $account = readAccount($db);
+            $response = arenaTeamStatus($db, (int) $account['id']);
+            break;
+        case '/api/arena2/teams/action':
+            $account = readAccount($db);
+            $response = arenaTeamAction($db, (int) $account['id'], $body);
+            break;
+        case '/api/catalog/expansion':
+            readAccount($db);
+            $mode = $_GET['mode'] ?? null;
+            requireEconomy(is_string($mode), 'Cần chọn chế độ.', 422);
+            $response = expansionRules($db, $mode);
             break;
         case '/api/catalog/map':
             readAccount($db);

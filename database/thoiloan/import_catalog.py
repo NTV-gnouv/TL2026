@@ -25,7 +25,7 @@ RULES = (
     "SkillHero", "Skill", "SummonTroop", "TroopElixir", "TroopReduce",
     "Gem", "GemSupport", "Equipment", "Item", "ItemBuff", "Theme",
     "EnchasingGemDeco", "DecoDiscount", "Weapon", "DefenceBase",
-    "Arena", "Arena2", "ResourcefulIsland", "RockMaze", "WorldMap",
+    "Arena", "Arena2", "ResourcefulIsland", "RockMaze", "WorldMap", "IslandMap", "Uranium",
     "Event", "EventConfig", "EventTet2020", "MiniEvents", "GuideEvents",
     "OnlineGift", "TownHallGift", "RoseEventGift", "RoseEventGift2",
 )

@@ -250,3 +250,11 @@ Sau khi thắng trận phản công, hướng dẫn tiếp tục qua năm mốc:
 Lúc bước nâng Nhà Chính mở, làng nhận một lần số Vàng còn thiếu cho giá nâng cấp lên cấp 2, trong giới hạn kho. Nếu đã bắt đầu nâng hoặc đã lên cấp 2, không cấp phần hỗ trợ này. Khi Nhà Chính cấp 2 hoàn thành, chuỗi cấp 50 G một lần. Đây là thưởng bản thử, tách với 50 G của trận phản công. Cả hai khoản của phần phát triển làng đi qua sổ tài nguyên trong giao dịch chuyển bước.
 
 `GET /api/village` trả `tutorial.post_stage`, `post_supply_gold`, `post_completed_at` và `village_reward_g`. Tiến độ dựa trên công trình đã hoàn thành và sự kiện quân về kho. Làng đã phản công xong có thể tiếp tục ngay. Các thao tác đã thực hiện được tính khi server có dữ liệu xác nhận. Áp dụng migration `database/thoiloan/tutorial_v2.sql` trước khi cập nhật API.
+
+### Chat bang và cấu hình mở rộng
+
+- `GET /api/clan` trả 50 tin gần nhất trong bang của tài khoản. `POST /api/clan/action` hỗ trợ `chat` với `message` và `share_replay` với `battle_id`. Dùng `Idempotency-Key` cho mỗi tin. Chỉ người tham gia trận PvP đã chốt có thể chia sẻ. Thành viên xem qua `GET /api/clan/replay?message_id=…`.
+- `GET /api/catalog/expansion?mode=…` hỗ trợ `clan_challenge`, `arena`, `world_islands`, `resource_island` và `uranium`. Dữ liệu đọc từ danh mục XAPK đã nhập. Endpoint Uranium trả thêm yêu cầu cấp và sức chứa của Đền Thờ.
+- `GET /api/arena2/teams` trả ba ô đội hình và ô đang chọn. `POST /api/arena2/teams/action` dùng `Idempotency-Key`, nhận `{"action":"save","slot":1,"troops":[{"code":"ARM_1","quantity":2}],"spells":[]}` hoặc `{"action":"select","slot":1}`. Nhà Chính cấp 8 mở chức năng theo `Arena2.json`. Khi lưu, API kiểm tra sức chứa quân và phép theo công trình làng. Lưu đội hình chưa mở ghép trận.
+
+Áp dụng `clan_chat.sql` và `arena_teams.sql` trước khi tải bản backend mới lên host. Bảng chat cần `utf8mb4` để lưu tiếng Việt.

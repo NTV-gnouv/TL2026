@@ -47,6 +47,8 @@ GRANT SELECT, INSERT, UPDATE ON thoiloan_server.base_protection TO 'thoiloan_api
 GRANT SELECT, INSERT ON thoiloan_server.clans TO 'thoiloan_api'@'localhost';
 GRANT SELECT, INSERT, DELETE ON thoiloan_server.clan_members TO 'thoiloan_api'@'localhost';
 GRANT SELECT, INSERT ON thoiloan_server.clan_chat TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.arena_teams TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.arena_active_team TO 'thoiloan_api'@'localhost';
 GRANT SELECT, INSERT, DELETE ON thoiloan_server.clan_join_requests TO 'thoiloan_api'@'localhost';
 GRANT SELECT, INSERT, UPDATE ON thoiloan_server.reinforcement_requests TO 'thoiloan_api'@'localhost';
 GRANT SELECT, INSERT ON thoiloan_server.reinforcement_donations TO 'thoiloan_api'@'localhost';

@@ -12,4 +12,4 @@ CREATE TABLE IF NOT EXISTS clan_chat (
   FOREIGN KEY (clan_id) REFERENCES clans(id),
   FOREIGN KEY (sender_base_id) REFERENCES bases(id),
   FOREIGN KEY (battle_id) REFERENCES battles(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
