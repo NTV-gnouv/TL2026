@@ -1,6 +1,7 @@
 import { createBattlePanel, drawMap } from './pve.js';
 import { createClanPanel } from './clan.js';
 import { createEventsPanel } from './events.js';
+import { createUraniumPanel } from './uranium.js';
 
 const element = (id) => document.getElementById(id);
 const form = element('auth-form');
@@ -670,7 +671,11 @@ async function refreshVillageAfterBattle() {
 const pve = createBattlePanel(api, refreshVillageAfterBattle);
 const raid = createBattlePanel(api, refreshVillageAfterBattle, 'raid');
 const war = createBattlePanel(api, refreshVillageAfterBattle, 'war');
-const clan = createClanPanel(api, war.refresh);
+const uranium = createUraniumPanel(api, refreshVillageAfterBattle);
+const clan = createClanPanel(api, () => {
+    war.refresh();
+    uranium.refresh();
+});
 const events = createEventsPanel({ api, sendCommand, refresh: refreshVillageAfterBattle, rewardLine });
 
 element('login-tab').addEventListener('click', () => selectMode('login'));
@@ -706,6 +711,7 @@ element('logout').addEventListener('click', async () => {
         raid.close();
         war.close();
         clan.close();
+        uranium.close();
         events.close();
         timedMessage('');
         onboardingMessage('');

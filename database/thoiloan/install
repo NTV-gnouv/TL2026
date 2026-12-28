@@ -34,6 +34,7 @@ python3 database/thoiloan/import_catalog.py recovered/apk/assets/json > "$catalo
 "${client[@]}" < database/thoiloan/clan_chat.sql
 "${client[@]}" < database/thoiloan/arena_teams.sql
 "${client[@]}" < database/thoiloan/uranium.sql
+"${client[@]}" < database/thoiloan/uranium_shop_skills.sql
 "${client[@]}" < database/thoiloan/onboarding.sql
 "${client[@]}" < database/thoiloan/items_g.sql
 "${client[@]}" < database/thoiloan/timed_objectives.sql

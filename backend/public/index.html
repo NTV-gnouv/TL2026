@@ -304,6 +304,19 @@
           </div>
         </div>
         <p id="clan-status" role="status" aria-live="polite"></p>
+        <details id="uranium-panel">
+          <summary>Uranium và kỹ năng bang</summary>
+          <p id="uranium-balances"></p>
+          <p id="uranium-week"></p>
+          <form id="uranium-buy">
+            <label for="uranium-quantity">Số Uranium mua</label>
+            <input id="uranium-quantity" type="number" required>
+            <output id="uranium-quote" for="uranium-quantity"></output>
+            <button id="uranium-submit" disabled>Mua Uranium</button>
+          </form>
+          <ul id="uranium-skills"></ul>
+          <p id="uranium-status" role="status"></p>
+        </details>
       </section>
       <section id="war" class="panel village-panel" aria-labelledby="war-title">
         <div class="pve-header">

@@ -19,6 +19,7 @@ require __DIR__ . "/src/ClanWar.php";
 require __DIR__ . "/src/Expansion.php";
 require __DIR__ . "/src/Arena.php";
 require __DIR__ . "/src/Uranium.php";
+require __DIR__ . "/src/UraniumShop.php";
 require __DIR__ . "/src/Onboarding.php";
 require __DIR__ . "/src/Items.php";
 require __DIR__ . "/src/BuilderTools.php";
@@ -78,6 +79,8 @@ $routes = [
     '/api/arena2/teams' => 'GET',
     '/api/arena2/teams/action' => 'POST',
     '/api/uranium' => 'GET',
+    '/api/uranium/shop' => 'GET',
+    '/api/uranium/action' => 'POST',
     '/api/onboarding/claim' => 'POST',
     '/api/events/manage' => 'POST',
     '/api/tutorial' => 'GET',
@@ -195,6 +198,14 @@ try {
         case '/api/uranium':
             $account = readAccount($db);
             $response = uraniumStatus($db, raidBaseId($db, (int) $account['id']));
+            break;
+        case '/api/uranium/shop':
+            $account = readAccount($db);
+            $response = uraniumShopStatus($db, (int) $account['id']);
+            break;
+        case '/api/uranium/action':
+            $account = readAccount($db);
+            $response = uraniumShopAction($db, (int) $account['id'], $body, time());
             break;
         case '/api/catalog/expansion':
             readAccount($db);

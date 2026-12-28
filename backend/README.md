@@ -260,3 +260,11 @@ Lúc bước nâng Nhà Chính mở, làng nhận một lần số Vàng còn th
 Áp dụng `clan_chat.sql` và `arena_teams.sql` trước khi tải bản backend mới lên host. Bảng chat cần `utf8mb4` để lưu tiếng Việt.
 
 `GET /api/uranium` trả số dư cá nhân, Đền Thờ đã hoàn thành và số dư của bang hiện tại. Các công trình thuộc nhóm Hoàng đế, Nữ hoàng, Đền Thờ và Đại Pháp Sư dùng điều kiện Nhà Chính và chi phí từ danh mục. Chi phí Uranium được ghi sổ cùng giao dịch nâng cấp. Áp dụng `uranium.sql` trước khi triển khai. Phần này chưa cấp Uranium qua cửa hàng, cống hiến hoặc đảo, và chưa mở chiến đấu anh hùng.
+
+### Mua Uranium và kỹ năng bang
+
+- `GET /api/uranium/shop` trả cấu hình mua, tuần mua đang áp dụng nếu có, tổng tuần và kỹ năng theo tài khoản. `POST /api/uranium/action` nhận `{"action":"buy","quantity":100}` hoặc `{"action":"upgrade_skill","skill_id":2,"expected_level":0}` cùng `Idempotency-Key`.
+- Chế độ mua theo nấc dùng `Uranium.config`. Mỗi 100 Uranium cá nhân giá 50 G. Khi thuộc bang, client gốc hiển thị 1.000 Uranium cống hiến thêm. Server ghi G, tiền cá nhân, tiền bang và tổng mua trong cùng một giao dịch. Khi phần cống hiến vượt giới hạn tuần hoặc kho bang, hệ thống giữ giao dịch ở trạng thái chưa thực hiện. Chưa xác minh quy tắc xử lý phần dư của server gốc.
+- `uranium_purchase_weeks` dùng mốc Unix UTC do vận hành nhập sau khi xác minh lịch tuần gốc. Chỉ xử lý khi có đúng một khoảng `starts_at <= hiện tại < ends_at`. Migration để trống lịch, do đó host giữ cửa hàng đóng cho người chơi thường. Dữ liệu VIP và giá gói ở đường cửa hàng khác chưa được áp dụng.
+- Cấp kỹ năng lưu theo tài khoản. Người có Nhà Chính cấp 7 và đang trong bang có thể nâng đến cấp bang hiện tại. Giá và giá trị hiệu ứng lấy từ `ClanSkill.json`. Thao tác trừ Uranium cá nhân, không lấy từ quỹ bang. API và portal hiện lưu cấp và hiển thị dữ liệu, chưa áp hiệu ứng vào mô phỏng trận. Chưa xác minh việc reset kỹ năng khi đổi bang, nên việc đổi bang chưa sửa dữ liệu cấp đã học.
+- Áp dụng `uranium_shop_skills.sql` trước khi triển khai. Không nạp lịch thử vào thời điểm phục vụ người chơi.

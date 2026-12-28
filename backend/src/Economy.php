@@ -119,7 +119,7 @@ function applyResource(PDO $db, array &$village, string $field, int $delta, stri
 
 function payBuildingCost(PDO $db, array &$village, array $config, string $key, string $reason): void
 {
-    payUraniumBuildingCost($db, (int) $village['id'], (int) ($config['uraniumRequired'] ?? 0), $key);
+    spendPersonalUranium($db, (int) $village['id'], (int) ($config['uraniumRequired'] ?? 0), $key);
     foreach (RESOURCE_FIELDS as $item => $field) {
         $cost = (int) ($config[$item] ?? 0);
         if ($cost > 0) {
