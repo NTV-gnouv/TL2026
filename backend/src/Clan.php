@@ -79,7 +79,11 @@ function clanStatus(PDO $db, int $accountId): array
     $requests = [];
     $applications = [];
     $members = [];
+    $chat = [];
     if ($member) {
+        $chat = dbQuery($db, 'SELECT m.id, b.name AS sender, m.message, m.battle_id, m.created_at
+            FROM clan_chat m JOIN bases b ON b.id = m.sender_base_id
+            WHERE m.clan_id = ? ORDER BY m.id DESC LIMIT 50', [$member['id']])->fetchAll();
         $members = dbQuery($db, 'SELECT m.base_id, m.role, b.name, b.trophies FROM clan_members m
             JOIN bases b ON b.id = m.base_id WHERE m.clan_id = ? ORDER BY m.joined_at, m.base_id', [$member['id']])->fetchAll();
         $requests = dbQuery($db, 'SELECT r.id, r.recipient_base_id, r.purpose, b.name
@@ -96,6 +100,7 @@ function clanStatus(PDO $db, int $accountId): array
         ORDER BY code, level", [$baseId])->fetchAll();
     return [
         'base_id' => $baseId, 'clan' => $member, 'directory' => $directory, 'members' => $members,
+        'chat' => array_reverse($chat),
         'requests' => $requests, 'applications' => $applications, 'reinforcements' => $reinforcements,
         'capacity' => reinforcementCapacity($db, $baseId),
         'used_space' => reinforcementSpace($reinforcements, productionRules($db)['troop']), 'donatable' => $donatable,
@@ -174,7 +179,7 @@ function defenseGarrison(PDO $db, int $baseId, array $buildings): array
 function clanAction(PDO $db, int $accountId, array $body): array
 {
     $action = $body['action'] ?? null;
-    requireEconomy(in_array($action, ['create','join','approve','decline','leave','request','cancel_request','donate'], true),
+    requireEconomy(in_array($action, ['create','join','approve','decline','leave','request','cancel_request','donate','chat','share_replay'], true),
         'Thao tác bang không hợp lệ.', 422);
     $baseId = raidBaseId($db, $accountId);
     [$key, $hash] = namespacedOperationKey('clan', $body);
@@ -280,6 +285,21 @@ function clanAction(PDO $db, int $accountId, array $body): array
             break;
         case 'donate':
             $result = donateClanTroops($db, $clan, $baseId, $body);
+            break;
+        case 'chat':
+        case 'share_replay':
+            $message = null;
+            $battleId = null;
+            if ($action === 'chat') {
+                $message = is_string($body['message'] ?? null) ? trim($body['message']) : '';
+                requireEconomy($message !== '' && mb_strlen($message) <= 300, 'Tin nhắn cần từ 1 đến 300 ký tự.', 422);
+            } else {
+                $battleId = clanTargetId($body['battle_id'] ?? null);
+                requireEconomy(raidReplayParticipant(raidBattle($db, $battleId), $baseId), 'Không tìm thấy bản xem lại của bạn.', 404);
+            }
+            dbQuery($db, 'INSERT INTO clan_chat (clan_id, sender_base_id, message, battle_id) VALUES (?, ?, ?, ?)',
+                [$clan['id'], $baseId, $message, $battleId]);
+            $result['message_id'] = (int) $db->lastInsertId();
             break;
     }
     recordOperationResult($db, $baseId, $key, $hash, $result);

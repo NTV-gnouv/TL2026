@@ -233,14 +233,25 @@ function simulateRaid(array $battle, array $commands, int $now, ?callable $captu
     );
 }
 
-function raidReplay(PDO $db, int $accountId, mixed $input): array
+function raidReplayParticipant(?array $battle, int $baseId): bool
+{
+    return $battle !== null && $battle['ended_at'] !== null
+        && in_array($baseId, [(int) $battle['attacker_base_id'], (int) $battle['defender_base_id']], true);
+}
+
+function raidReplay(PDO $db, int $accountId, mixed $input, bool $shared = false): array
 {
     $id = is_string($input) ? filter_var($input, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
     requireEconomy($id !== false, 'Mã trận không hợp lệ.', 422);
     $baseId = raidBaseId($db, $accountId);
-    $battle = raidBattle($db, $id);
-    requireEconomy($battle !== null && $battle['ended_at'] !== null
-        && in_array($baseId, [(int) $battle['attacker_base_id'], (int) $battle['defender_base_id']], true),
+    if ($shared) {
+        $id = dbQuery($db, 'SELECT c.battle_id FROM clan_chat c
+            JOIN clan_members m ON m.clan_id = c.clan_id
+            WHERE c.id = ? AND m.base_id = ? AND c.battle_id IS NOT NULL', [$id, $baseId])->fetchColumn();
+        requireEconomy($id !== false, 'Không tìm thấy bản xem lại đã chia sẻ.', 404);
+    }
+    $battle = raidBattle($db, (int) $id);
+    requireEconomy($shared ? $battle !== null && $battle['ended_at'] !== null : raidReplayParticipant($battle, $baseId),
         'Không tìm thấy bản xem lại.', 404);
     $frames = [];
     $capture = static function (int $elapsed, array $score, array $buildings, array $units, array $defenders) use (&$frames): void {

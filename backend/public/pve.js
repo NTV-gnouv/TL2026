@@ -261,7 +261,11 @@ function renderRaidHistory(history) {
         button.type = 'button';
         button.dataset.battleId = item.id;
         button.textContent = 'Xem lại';
-        list.children[index].append(' ', button);
+        const share = document.createElement('button');
+        share.type = 'button';
+        share.dataset.shareBattle = item.id;
+        share.textContent = 'Chia sẻ vào bang';
+        list.children[index].append(' ', button, ' ', share);
     });
 }
 
@@ -300,15 +304,13 @@ function bindRaidReplay(api) {
         }, next.elapsed_ms - replay.frames[index].elapsed_ms);
     }
 
-    document.getElementById('raid-history').addEventListener('click', async (event) => {
-        const button = event.target.closest('[data-battle-id]');
-        if (!button) return;
+    async function openReplay(path) {
         const current = ++request;
         canvas.hidden = position.disabled = play.disabled = true;
         status.textContent = 'Đang tải bản xem lại…';
         dialog.showModal();
         try {
-            const result = await api('raid/replay?battle_id=' + encodeURIComponent(button.dataset.battleId));
+            const result = await api(path);
             if (!dialog.open || request !== current) return;
             replay = result;
             position.max = replay.frames.length - 1;
@@ -319,6 +321,34 @@ function bindRaidReplay(api) {
         } catch (error) {
             if (dialog.open && request === current) status.textContent = error.message;
         }
+    }
+    const shareKeys = new Map();
+    document.getElementById('raid-history').addEventListener('click', async (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if (button.dataset.battleId) {
+            return openReplay('raid/replay?battle_id=' + encodeURIComponent(button.dataset.battleId));
+        }
+        const battleId = Number(button.dataset.shareBattle);
+        if (!battleId) return;
+        const output = document.getElementById('raid-status');
+        const key = shareKeys.get(battleId) ?? crypto.randomUUID();
+        shareKeys.set(battleId, key);
+        button.disabled = true;
+        try {
+            await api('clan/action', { action: 'share_replay', battle_id: battleId }, key);
+            shareKeys.delete(battleId);
+            output.textContent = 'Đã chia sẻ trận vào chat bang.';
+        } catch (error) {
+            if (error.status && error.status < 500) shareKeys.delete(battleId);
+            output.textContent = error.message;
+        } finally {
+            button.disabled = false;
+        }
+    });
+    document.getElementById('clan-chat').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-replay-message]');
+        if (button) openReplay('clan/replay?message_id=' + encodeURIComponent(button.dataset.replayMessage));
     });
     position.addEventListener('input', () => {
         pause();

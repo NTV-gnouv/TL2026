@@ -67,6 +67,7 @@ $routes = [
     '/api/raid/replay' => 'GET',
     '/api/raid/action' => 'POST',
     '/api/clan' => 'GET',
+    '/api/clan/replay' => 'GET',
     '/api/clan/action' => 'POST',
     '/api/war' => 'GET',
     '/api/war/action' => 'POST',
@@ -146,6 +147,10 @@ try {
         case '/api/clan':
             $account = readAccount($db);
             $response = clanStatus($db, (int) $account['id']);
+            break;
+        case '/api/clan/replay':
+            $account = readAccount($db);
+            $response = raidReplay($db, (int) $account['id'], $_GET['message_id'] ?? null, true);
             break;
         case '/api/clan/action':
             $account = readAccount($db);

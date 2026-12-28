@@ -47,6 +47,17 @@ export function createClanPanel(api, refreshWar) {
         }
         el('info').textContent = state.clan.name + ' · ' + state.members.length + '/50 thành viên' +
             (state.clan.description ? ' · ' + state.clan.description : '');
+        const chat = el('chat');
+        const signature = JSON.stringify(state.chat);
+        if (chat.dataset.messages !== signature) {
+            chat.replaceChildren(...state.chat.map((entry) => {
+                if (entry.battle_id === null) return listItem(entry.sender + ': ' + entry.message);
+                const replay = button('Xem lại');
+                replay.dataset.replayMessage = entry.id;
+                return listItem(entry.sender + ' đã chia sẻ một trận đánh. ', replay);
+            }));
+            chat.dataset.messages = signature;
+        }
         const labels = { leader: 'Bang chủ', officer: 'Phó bang', member: 'Thành viên' };
         el('roster').replaceChildren(...state.members.map((member) => listItem(member.name + ' · ' + labels[member.role] + ' · ' + member.trophies + ' Cúp')));
         el('leave').hidden = state.clan.role === 'leader';
@@ -97,9 +108,14 @@ export function createClanPanel(api, refreshWar) {
                 create: 'Đã tạo bang.', join: result.pending ? 'Đã gửi đơn gia nhập.' : 'Đã gia nhập bang.',
                 approve: 'Đã duyệt thành viên.', decline: 'Đã từ chối đơn.', leave: 'Đã rời bang.',
                 request: 'Đã mở yêu cầu quân viện.', cancel_request: 'Đã hủy yêu cầu.', donate: 'Đã gửi viện binh.',
+                chat: 'Đã gửi tin nhắn.',
             };
             status(messages[body.action]);
-            refreshWar();
+            if (body.action === 'chat') {
+                if (el('chat-message').value.trim() === body.message) el('chat-message').value = '';
+            } else {
+                refreshWar();
+            }
         } catch (error) {
             if (!enabled || revision !== version) return;
             if (error.status && error.status < 500) pending = undefined;
@@ -119,6 +135,11 @@ export function createClanPanel(api, refreshWar) {
         send({ action: 'join', clan_id: Number(el('directory').value) });
     });
     el('leave').addEventListener('click', () => send({ action: 'leave' }));
+    el('chat-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const message = el('chat-message').value.trim();
+        if (message) send({ action: 'chat', message });
+    });
     for (const kind of ['attack', 'defense']) {
         el('request-' + kind).addEventListener('click', () => send({ action: 'request', purpose: kind }));
     }
@@ -143,6 +164,7 @@ export function createClanPanel(api, refreshWar) {
             pending = undefined;
             el('entrance').hidden = false;
             el('member').hidden = true;
+            el('chat-message').value = '';
             status('');
         },
     };

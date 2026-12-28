@@ -267,6 +267,15 @@
         </div>
         <div id="clan-member" hidden>
           <p id="clan-info"></p>
+          <details open>
+            <summary>Chat bang</summary>
+            <ul id="clan-chat" aria-live="polite"></ul>
+            <form id="clan-chat-form">
+              <label for="clan-chat-message">Tin nhắn</label>
+              <input id="clan-chat-message" maxlength="300" required>
+              <button>Gửi</button>
+            </form>
+          </details>
           <div class="village-workspace">
             <div>
               <h3>Thành viên</h3><ul id="clan-roster"></ul>
