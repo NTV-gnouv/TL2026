@@ -11,6 +11,6 @@ for migration in progression auth economy; do
   sed '1d' "database/thoiloan/$migration.sql"
 done
 sed '1s/^USE thoiloan_server; //' "$tmp"
-for migration in pve raid clan onboarding items_g timed_objectives; do
+for migration in pve raid clan onboarding items_g timed_objectives tutorial; do
   sed '1d' "database/thoiloan/$migration.sql"
 done

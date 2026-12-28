@@ -93,3 +93,6 @@ select { min-width: 0; width: 100%; padding: 9px; background: #18231b; }
 .timed-list button { margin: 5px 6px 0 0; }
 #event-draft { max-width: 480px; }
 #event-admin-status.error, #timed-status.error { color: #ffb49f; }
+#tutorial-map { display: block; width: 100%; max-width: 720px; height: auto; border-radius: 5px; }
+#tutorial-wave { margin-top: 12px; }
+#tutorial-error { color: #ffb49f; margin-bottom: 0; }

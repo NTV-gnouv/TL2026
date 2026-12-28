@@ -66,6 +66,9 @@ function settleVillage(PDO $db, int $baseId, int $now): void
             WHERE id = ?', [$job['target_level'], $stored, $job['finished_epoch'], $job['object_id']]);
         dbQuery($db, 'DELETE FROM builder_jobs WHERE object_id = ?', [$job['object_id']]);
         if ($job['action'] === 'build') {
+            if ($job['target_code'] === 'DEF_1') {
+                tutorialCannonBuilt($db, $baseId, (int) $job['object_id']);
+            }
             recordGameplayEvent($db, $baseId, 'building_completed', 'build:' . $job['object_id'], (int) $job['finished_epoch']);
         }
     }
@@ -196,6 +199,9 @@ function villageAction(PDO $db, array &$village, array $body, string $key, int $
             VALUES (?, 'building', ?, 1, ?, ?, FROM_UNIXTIME(?))", [$baseId, $code, $x, $y, $now]);
         $object = ['id' => (int) $db->lastInsertId()];
         writeFootprint($db, $baseId, $object['id'], $x, $y, $config['width'], $config['height']);
+        if ($code === 'DEF_1') {
+            tutorialCannonPlaced($db, $baseId, $object['id']);
+        }
     }
     $finish = $now + (int) ($config['buildTime'] ?? 0);
     dbQuery($db, "INSERT INTO builder_jobs

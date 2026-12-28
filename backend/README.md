@@ -228,3 +228,16 @@ Sau khi cấp quyền, tải lại cổng làng để thấy **Lịch sự kiệ
 | `POST /api/events/manage` | `save_draft` với `title`, `template`, `target`, `starts_at`, `ends_at` và `event_id` nếu sửa. `schedule` hoặc `cancel` nhận `event_id` |
 
 API quản lý nhận dấu thời gian Unix theo giây. Cả hai API ghi dùng `Idempotency-Key`. Các đợt mở đóng thật khi nghiệm thu đã chạy trên MariaDB thử riêng. Đã kiểm tra đổi ngày, công việc tới hạn trước nửa đêm, tiến độ ngoài cửa sổ, giữ luật sau lên lịch, quyền quản trị, hủy sự kiện, nhận sau hạn và hai yêu cầu nhận đồng thời.
+
+## Hướng dẫn tân thủ theo cảnh
+
+Tài khoản đăng ký mới có luồng hướng dẫn riêng ngay trên cổng làng. Làng tạo trước migration giữ luồng hiện tại. Hướng dẫn yêu cầu đặt đúng Pháo `DEF_1`, chờ thợ hoàn thành, xem một đợt bot đánh bản chụp làng rồi dùng quân tập trận ở Đồn tiền tiêu để phản công. Trận thủ không làm mất công trình, tài nguyên hay Cúp thật. Bố cục thả bot và đội hình bot của đợt thủ là quy ước bản thử. Trận phản công dùng màn tập trận đã có.
+
+Nhận ít nhất một sao và kết thúc trận phản công sẽ tự cộng **50 G** đúng một lần, tách khỏi thưởng PvE thông thường. Nếu đạt 0 sao, có thể thử lại. Tải lại hoặc đăng nhập từ phiên khác tiếp tục bước server đang lưu. Gửi lặp lệnh bắt đầu đợt thủ trả về cùng đợt hoặc kết quả đã lưu.
+
+- `GET /api/village` trả bước hiện tại tại `tutorial`. Làng cũ nhận `null`.
+- `GET /api/tutorial` trả bước và trạng thái mô phỏng của đợt thủ.
+- `POST /api/tutorial/defense` với JSON `{}` bắt đầu đợt thủ sau khi xây xong Pháo.
+- Phản công dùng `POST /api/pve/action` với `army_mode: "trial"`. Bảng `starter_tutorials` giữ ID Pháo, bản chụp đợt thủ, ID trận phản công và trạng thái đã hoàn thành.
+
+Migration `database/thoiloan/tutorial.sql` cần được áp dụng trước khi bản API tương ứng lên host.

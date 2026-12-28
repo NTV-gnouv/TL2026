@@ -149,6 +149,7 @@ function finalizePve(PDO $db, array &$village, array &$battle, array $state): vo
         [$battle['id']])->fetchColumn() !== false) {
         recordGameplayEvent($db, $baseId, 'pve_completed', 'pve:' . $battle['id'], intdiv($endedMs, 1000));
     }
+    tutorialCounterattackWon($db, $village, (int) $battle['id'], $score['stars']);
     $battle['ended_at'] = true;
     $battle['ended_ms'] = $endedMs;
     $battle['loot_gold'] = $loot['gold'];
@@ -199,6 +200,7 @@ function startPractice(PDO $db, array &$village, array $body, int $now): int
     $mode = $body['army_mode'] ?? 'trial';
     requireEconomy(in_array($mode, ['trial', 'owned'], true), 'Chọn đội quân tập trận hoặc quân trong làng.', 422);
     $baseId = (int) $village['id'];
+    tutorialCounterattackOpened($db, $baseId, $mode);
     $previous = pveBattle($db, $baseId);
     if ($previous && $previous['ended_at'] === null) {
         $state = simulatePve($previous, pveCommands($db, (int) $previous['id']), $now);
@@ -216,6 +218,8 @@ function startPractice(PDO $db, array &$village, array $body, int $now): int
     $id = (int) $db->lastInsertId();
     dbQuery($db, 'INSERT INTO battle_setup (battle_id, attacker_snapshot, ruleset_code) VALUES (?, ?, ?)',
         [$id, json_encode(['mode' => $mode, 'army' => $army], JSON_THROW_ON_ERROR), PVE_ENGINE]);
+    dbQuery($db, "UPDATE starter_tutorials SET counterattack_id = ? WHERE base_id = ? AND stage = 'counterattack'",
+        [$id, $baseId]);
     return $id;
 }
 

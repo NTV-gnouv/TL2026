@@ -261,7 +261,7 @@ function renderList(list, labels, empty) {
     }));
 }
 
-function drawMap(canvas, battle) {
+export function drawMap(canvas, battle) {
     const ctx = canvas.getContext('2d');
     const tileW = canvas.width / battle.width;
     const tileH = canvas.height / battle.height;
@@ -306,7 +306,7 @@ function drawMap(canvas, battle) {
         const y = (unit.y + .5) * tileH;
         ctx.beginPath();
         ctx.arc(x, y, Math.min(8, tileH * .34), 0, Math.PI * 2);
-        ctx.fillStyle = unit.defending ? '#ef8b75' : unit.code === 'ARM_2' ? '#a7d5a3' : '#f1da92';
+        ctx.fillStyle = unit.defending || unit.code === 'BOT' ? '#ef8b75' : unit.code === 'ARM_2' ? '#a7d5a3' : '#f1da92';
         ctx.fill();
         ctx.fillStyle = '#222c22';
         ctx.fillRect(x - 8, y - 13, 16, 3);

@@ -36,6 +36,18 @@
     <section id="village" hidden aria-labelledby="village-name">
       <h1 id="village-name"></h1>
       <dl id="resources"></dl>
+      <section id="starter-tutorial" class="panel village-panel" aria-labelledby="tutorial-heading" hidden>
+        <h2 id="tutorial-heading">Hướng dẫn tân thủ</h2>
+        <p id="tutorial-step"></p>
+        <button id="tutorial-place" type="button" hidden>Chọn Pháo và vị trí gợi ý</button>
+        <button id="tutorial-defend" type="button" hidden>Bắt đầu thủ làng</button>
+        <button id="tutorial-counter" type="button" hidden>Đi phản công</button>
+        <div id="tutorial-wave" hidden>
+          <p id="tutorial-wave-status"></p>
+          <canvas id="tutorial-map" width="720" height="576" aria-label="Trận thủ làng của tân thủ"></canvas>
+        </div>
+        <p id="tutorial-error" role="status" aria-live="polite"></p>
+      </section>
       <a class="pve-jump" href="#onboarding">Nhiệm vụ</a> <a class="pve-jump" href="#timed-objectives">Sự kiện</a> <a class="pve-jump" href="#village-tools">Vật phẩm và thợ xây</a> <a class="pve-jump" href="#pve">Tập trận PvE</a> <a class="pve-jump" href="#raid">Công thành PvP</a> <a class="pve-jump" href="#clan">Bang hội</a> <a class="pve-jump" href="#war">Bang chiến</a>
       <section id="onboarding" class="panel village-panel" aria-labelledby="onboarding-title">
         <h2 id="onboarding-title">Nhiệm vụ người mới</h2>
@@ -80,7 +92,7 @@
       </section>
       <div class="village-workspace">
         <div class="panel village-panel">
-          <h2>Lưới tọa độ</h2>
+          <h2 id="village-grid">Lưới tọa độ</h2>
           <p id="village-summary"></p>
           <canvas id="village-map" width="504" height="504" aria-label="Lưới công trình và chướng ngại"></canvas>
           <p class="map-note">Bấm ô trên lưới để chọn công trình hoặc điền tọa độ.</p>

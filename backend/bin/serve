@@ -63,6 +63,7 @@ GRANT SELECT, INSERT ON thoiloan_server.timed_objectives TO 'thoiloan_api'@'loca
 GRANT SELECT, INSERT, UPDATE ON thoiloan_server.event_runs TO 'thoiloan_api'@'localhost';
 GRANT SELECT ON thoiloan_server.event_operators TO 'thoiloan_api'@'localhost';
 GRANT INSERT ON thoiloan_server.event_admin_actions TO 'thoiloan_api'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON thoiloan_server.starter_tutorials TO 'thoiloan_api'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON thoiloan_server.player_items TO 'thoiloan_api'@'localhost';
 GRANT SELECT, INSERT, UPDATE ON thoiloan_server.obstacle_clear_receipts TO 'thoiloan_api'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON thoiloan_server.builder_finish_quotes TO 'thoiloan_api'@'localhost';

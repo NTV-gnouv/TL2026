@@ -16,6 +16,7 @@ function createStarterVillage(PDO $db, int $accountId, string $handle): void
         $template['gold'], $template['elixir'], $template['dark_elixir'], $template['premium_g'],
     ]);
     $baseId = (int) $db->lastInsertId();
+    dbQuery($db, 'INSERT INTO starter_tutorials (base_id) VALUES (?)', [$baseId]);
 
     $objects = dbQuery($db, 'SELECT o.*, JSON_VALUE(c.attributes, "$.width") AS width,
         JSON_VALUE(c.attributes, "$.height") AS height
@@ -103,6 +104,7 @@ function villageSnapshot(PDO $db, array $village, int $now): array
     $village['server_time'] = $now;
     $village['capacity'] = storageCapacity($db, (int) $village['id']);
     $village['production'] = productionSnapshot($db, (int) $village['id']);
+    $village['tutorial'] = tutorialState($db, (int) $village['id']);
     $village['onboarding'] = onboardingView($db, $village, $village['capacity']);
     $village['items'] = itemView($db, (int) $village['id'], $now);
     $village['builder_tools'] = builderToolView($db, (int) $village['id']);

@@ -20,6 +20,7 @@ require __DIR__ . "/src/Onboarding.php";
 require __DIR__ . "/src/Items.php";
 require __DIR__ . "/src/BuilderTools.php";
 require __DIR__ . "/src/TimedObjectives.php";
+require __DIR__ . "/src/Tutorial.php";
 require __DIR__ . '/src/Auth.php';
 
 final class ApiError extends RuntimeException
@@ -70,6 +71,8 @@ $routes = [
     '/api/war/action' => 'POST',
     '/api/onboarding/claim' => 'POST',
     '/api/events/manage' => 'POST',
+    '/api/tutorial' => 'GET',
+    '/api/tutorial/defense' => 'POST',
 ];
 
 try {
@@ -158,6 +161,11 @@ try {
         case '/api/events/manage':
             $account = readAccount($db);
             $response = manageEvent($db, (int) $account['id'], $body);
+            break;
+        case '/api/tutorial':
+        case '/api/tutorial/defense':
+            $account = readAccount($db);
+            $response = tutorialRequest($db, (int) $account['id'], $path === '/api/tutorial/defense');
             break;
         case '/api/catalog/map':
             readAccount($db);

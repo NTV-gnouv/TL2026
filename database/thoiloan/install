@@ -34,4 +34,5 @@ python3 database/thoiloan/import_catalog.py recovered/apk/assets/json > "$catalo
 "${client[@]}" < database/thoiloan/onboarding.sql
 "${client[@]}" < database/thoiloan/items_g.sql
 "${client[@]}" < database/thoiloan/timed_objectives.sql
+"${client[@]}" < database/thoiloan/tutorial.sql
 "${client[@]}" thoiloan_server -e 'SELECT category, COUNT(*) AS entries FROM catalog_entries GROUP BY category;'

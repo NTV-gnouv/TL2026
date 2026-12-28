@@ -164,3 +164,5 @@ Chỉ đánh dấu **Hoàn thành** sau khi đã triển khai và chạy các ki
 - **Mốc 7B hoàn thành luồng bản thử.** Có kho túi Vàng và Dầu, dọn chướng ngại và nhận thưởng, mua Nhà Thợ Xây tối đa năm thợ và báo giá hoàn thành nhanh cho việc thợ xây. Đã kiểm tra gửi lại và chạy đồng thời để không trừ G, không cấp vật phẩm và không cấp thưởng lần hai. Công thức báo giá và túi khởi đầu là quy ước bản thử.
 
 - **Mốc 7C hoàn thành luồng bản thử.** Có nhiệm vụ ngày đổi lúc 00:00 theo giờ Việt Nam, đợt sự kiện có bản chụp luật, công cụ quản trị giới hạn quyền và lịch sử thay đổi. Đã kiểm tra đổi ngày, ghi nhận đúng thời điểm hoàn tất, tự mở/đóng trên đồng hồ thật, hủy, nhận sau hạn và chống cấp thưởng trùng.
+
+- **Hướng dẫn vào làng cho tài khoản mới hoàn thành.** Có trạng thái từng bước, đặt Pháo, đợt bot đánh bản chụp và trận phản công. Đạt một sao mới hoàn thành và nhận 50 G một lần. Đã thử tải lại từ lúc xây đến lúc thả quân phản công. Làng cũ giữ tiến độ hiện tại.

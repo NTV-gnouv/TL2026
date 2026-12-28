@@ -1,4 +1,4 @@
-import { createBattlePanel } from './pve.js';
+import { createBattlePanel, drawMap } from './pve.js';
 import { createClanPanel } from './clan.js';
 import { createEventsPanel } from './events.js';
 
@@ -19,6 +19,9 @@ let changing = false;
 let refreshVersion = 0;
 let pendingCommand;
 let finishQuote;
+let tutorialWave;
+let tutorialBusy = false;
+let tutorialGeneration = 0;
 const toolActions = ['starter_items', 'use_item', 'clear', 'claim_obstacle', 'buy_builder', 'quote_finish', 'quick_finish'];
 const armyNames = {
     ARM_1: 'Chiến binh', ARM_2: 'Cung thủ', ARM_3: 'Đạo tặc', ARM_4: 'Gã khổng lồ',
@@ -103,6 +106,7 @@ function renderVillage(village) {
     renderOnboarding();
     renderBuilderTools();
     events.render(village.timed_objectives, changing);
+    renderTutorial();
 }
 
 async function openVillage(account) {
@@ -113,7 +117,95 @@ async function openVillage(account) {
     raid.open();
     war.open();
     clan.open();
+    if (village.tutorial?.started_ms) loadTutorial();
 }
+
+function renderTutorial() {
+    const tutorial = villageState?.tutorial;
+    element('starter-tutorial').hidden = !tutorial;
+    if (!tutorial) return;
+    const stage = tutorial.stage;
+    const remaining = villageState.builders.find((builder) => builder.object_id === tutorial.cannon_id)?.finishes_at;
+    const messages = {
+        place_cannon: 'Bước 1/4 · Đặt một khẩu Pháo để bảo vệ làng.',
+        build_cannon: 'Bước 2/4 · Chờ thợ xây hoàn thành Pháo' +
+            (remaining ? ' · còn ' + Math.max(0, remaining - villageState.server_time) + ' giây.' : '.'),
+        defense_ready: 'Bước 3/4 · Pháo đã sẵn sàng. Bắt đầu đợt thủ làng để xem Pháo tự đánh bot.',
+        defending: 'Bước 3/4 · Đang thủ làng. Trận hướng dẫn dùng bản chụp làng.',
+        counterattack: 'Bước 4/4 · Dùng quân tập trận để phản công. Đạt ít nhất một sao và kết thúc trận để nhận ' +
+            tutorial.reward_g + ' G.',
+        complete: 'Đã hoàn thành hướng dẫn và nhận ' + tutorial.reward_g + ' G.',
+    };
+    element('tutorial-step').textContent = messages[stage];
+    element('tutorial-place').hidden = stage !== 'place_cannon';
+    element('tutorial-defend').hidden = stage !== 'defense_ready';
+    element('tutorial-defend').disabled = tutorialBusy;
+    element('tutorial-counter').hidden = stage !== 'counterattack';
+    element('tutorial-wave').hidden = !tutorialWave || !['defending', 'counterattack'].includes(stage);
+    if (!element('tutorial-wave').hidden) {
+        const seconds = Math.ceil((tutorialWave.duration_ms - tutorialWave.elapsed_ms) / 1000);
+        element('tutorial-wave-status').textContent = tutorialWave.finished
+            ? (tutorialWave.repelled ? 'Đã đẩy lùi bot.' : 'Đợt thủ làng đã kết thúc.')
+            : 'Còn ' + seconds + ' giây · Bot còn trên bản đồ: ' + tutorialWave.units.length;
+        drawMap(element('tutorial-map'), tutorialWave);
+    }
+}
+
+async function loadTutorial(start = false) {
+    if (!villageState?.tutorial || tutorialBusy) return;
+    tutorialBusy = true;
+    const owner = tutorialGeneration;
+    const baseId = villageState.id;
+    renderTutorial();
+    try {
+        const { tutorial, defense } = await api(start ? 'tutorial/defense' : 'tutorial', start ? {} : undefined);
+        if (!villageState || villageState.id !== baseId || owner !== tutorialGeneration) return;
+        tutorialWave = defense;
+        if (villageState.tutorial.stage !== 'complete') villageState.tutorial = tutorial;
+        element('tutorial-error').textContent = '';
+    } catch (error) {
+        if (owner === tutorialGeneration) element('tutorial-error').textContent = error.message;
+    } finally {
+        if (owner === tutorialGeneration) {
+            tutorialBusy = false;
+            renderTutorial();
+        }
+    }
+}
+
+element('tutorial-place').addEventListener('click', () => {
+    if (!villageState) return;
+    const option = element('build-choice');
+    if (![...option.options].some((row) => row.value === 'DEF_1')) return;
+    option.value = 'DEF_1';
+    const config = catalog.find((row) => row.code === 'DEF_1' && row.level === 1);
+    let placement;
+    for (let y = 0; y <= villageState.map_height - config.height; y++) {
+        for (let x = 0; x <= villageState.map_width - config.width; x++) {
+            const distance = Math.abs(x - 16) + Math.abs(y - 17);
+            if (placement && distance >= placement.distance) continue;
+            const occupied = villageState.objects.some((o) => x < o.tile_x + o.width && x + config.width > o.tile_x &&
+                y < o.tile_y + o.height && y + config.height > o.tile_y);
+            if (!occupied) placement = { x, y, distance };
+        }
+    }
+    if (placement) {
+        element('tile-x').value = placement.x;
+        element('tile-y').value = placement.y;
+    }
+    renderActions();
+    element('village-grid').scrollIntoView();
+    element('build-choice').focus({ preventScroll: true });
+});
+element('tutorial-defend').addEventListener('click', () => loadTutorial(true));
+element('tutorial-counter').addEventListener('click', () => {
+    element('pve-army').value = 'trial';
+    element('pve').scrollIntoView();
+    element('pve-start').focus({ preventScroll: true });
+});
+setInterval(() => {
+    if (!document.hidden && villageState?.tutorial?.stage === 'defending') loadTutorial();
+}, 600);
 
 function renderChoices(select, values, placeholder) {
     const options = JSON.stringify(values);
@@ -534,6 +626,11 @@ element('logout').addEventListener('click', async () => {
     try {
         await api('auth/logout', {});
         villageState = undefined;
+        tutorialGeneration++;
+        tutorialBusy = false;
+        tutorialWave = undefined;
+        element('tutorial-error').textContent = '';
+        renderTutorial();
         pve.close();
         raid.close();
         war.close();
