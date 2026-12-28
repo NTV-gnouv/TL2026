@@ -166,3 +166,5 @@ Chỉ đánh dấu **Hoàn thành** sau khi đã triển khai và chạy các ki
 - **Mốc 7C hoàn thành luồng bản thử.** Có nhiệm vụ ngày đổi lúc 00:00 theo giờ Việt Nam, đợt sự kiện có bản chụp luật, công cụ quản trị giới hạn quyền và lịch sử thay đổi. Đã kiểm tra đổi ngày, ghi nhận đúng thời điểm hoàn tất, tự mở/đóng trên đồng hồ thật, hủy, nhận sau hạn và chống cấp thưởng trùng.
 
 - **Hướng dẫn vào làng cho tài khoản mới hoàn thành.** Có trạng thái từng bước, đặt Pháo, đợt bot đánh bản chụp và trận phản công. Đạt một sao mới hoàn thành và nhận 50 G một lần. Đã thử tải lại từ lúc xây đến lúc thả quân phản công. Làng cũ giữ tiến độ hiện tại.
+
+- **Hướng dẫn phát triển làng sau phản công hoàn thành.** Theo dõi mua thợ thứ hai, Kho Vàng, Kho Dầu, huấn luyện và Nhà Chính cấp 2. Phần hỗ trợ Vàng và thưởng cuối chuỗi được cấp cùng giao dịch chuyển bước. Đã kiểm tra tiến độ, tải lại và gửi lại lệnh mua hoặc nâng cấp mà không cấp trùng.

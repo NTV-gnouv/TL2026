@@ -104,7 +104,7 @@ function villageSnapshot(PDO $db, array $village, int $now): array
     $village['server_time'] = $now;
     $village['capacity'] = storageCapacity($db, (int) $village['id']);
     $village['production'] = productionSnapshot($db, (int) $village['id']);
-    $village['tutorial'] = tutorialState($db, (int) $village['id']);
+    $village['tutorial'] = advanceVillageTutorial($db, $village, tutorialState($db, (int) $village['id']));
     $village['onboarding'] = onboardingView($db, $village, $village['capacity']);
     $village['items'] = itemView($db, (int) $village['id'], $now);
     $village['builder_tools'] = builderToolView($db, (int) $village['id']);

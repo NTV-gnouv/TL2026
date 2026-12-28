@@ -241,3 +241,11 @@ Nhận ít nhất một sao và kết thúc trận phản công sẽ tự cộng
 - Phản công dùng `POST /api/pve/action` với `army_mode: "trial"`. Bảng `starter_tutorials` giữ ID Pháo, bản chụp đợt thủ, ID trận phản công và trạng thái đã hoàn thành.
 
 Migration `database/thoiloan/tutorial.sql` cần được áp dụng trước khi bản API tương ứng lên host.
+
+### Phát triển làng sau phản công
+
+Sau khi thắng trận phản công, hướng dẫn tiếp tục qua năm mốc: mua Nhà Thợ Xây thứ hai, hoàn thành Kho Vàng, hoàn thành Kho Dầu, hoàn tất ít nhất một đơn vị huấn luyện và nâng Nhà Chính lên cấp 2. Nếu làng chưa có Nhà lính, bước huấn luyện dẫn đến dựng Nhà lính trước. Các nút gợi ý đi đến thao tác hoặc công việc đang chạy. Chi phí và thời gian xây, huấn luyện và nâng cấp dùng quy tắc hiện có.
+
+Lúc bước nâng Nhà Chính mở, làng nhận một lần số Vàng còn thiếu cho giá nâng cấp lên cấp 2, trong giới hạn kho. Nếu đã bắt đầu nâng hoặc đã lên cấp 2, không cấp phần hỗ trợ này. Khi Nhà Chính cấp 2 hoàn thành, chuỗi cấp 50 G một lần. Đây là thưởng bản thử, tách với 50 G của trận phản công. Cả hai khoản của phần phát triển làng đi qua sổ tài nguyên trong giao dịch chuyển bước.
+
+`GET /api/village` trả `tutorial.post_stage`, `post_supply_gold`, `post_completed_at` và `village_reward_g`. Tiến độ dựa trên công trình đã hoàn thành và sự kiện quân về kho. Làng đã phản công xong có thể tiếp tục ngay. Các thao tác đã thực hiện được tính khi server có dữ liệu xác nhận. Áp dụng migration `database/thoiloan/tutorial_v2.sql` trước khi cập nhật API.

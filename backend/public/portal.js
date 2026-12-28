@@ -136,7 +136,30 @@ function renderTutorial() {
             tutorial.reward_g + ' G.',
         complete: 'Đã hoàn thành hướng dẫn và nhận ' + tutorial.reward_g + ' G.',
     };
-    element('tutorial-step').textContent = messages[stage];
+    const villageStep = stage === 'complete' ? tutorial.post_stage : null;
+    const buildingCode = { build_gold_storage: 'STO_1', build_elixir_storage: 'STO_2', upgrade_hall: 'TOW_1' }[villageStep];
+    const pendingBuilding = villageState.objects.find((object) => object.code === buildingCode && object.job_action);
+    const job = pendingBuilding && villageState.builders.find((builder) => builder.object_id === pendingBuilding.id);
+    const barrack = villageState.objects.find((object) => object.code === 'BAR_1' && object.job_action !== 'build');
+    const pendingBarrack = villageState.objects.find((object) => object.code === 'BAR_1' && object.job_action === 'build');
+    const training = villageState.production.jobs.some((entry) => entry.action === 'train');
+    const goal = {
+        buy_builder: ['Bước 1/5 · Đặt Nhà Thợ Xây thứ hai để mở thêm một thợ.', 'Chọn vị trí Nhà Thợ Xây'],
+        build_gold_storage: ['Bước 2/5 · Xây Kho Vàng và chờ thợ hoàn thành.', 'Chọn vị trí Kho Vàng'],
+        build_elixir_storage: ['Bước 3/5 · Xây Kho Dầu và chờ thợ hoàn thành.', 'Chọn vị trí Kho Dầu'],
+        train_troops: [barrack ? 'Bước 4/5 · Huấn luyện ít nhất một quân và chờ quân vào kho.' :
+            'Bước 4/5 · Xây Nhà lính trước để huấn luyện quân.', barrack ? 'Mở huấn luyện' : 'Chọn vị trí Nhà lính'],
+        upgrade_hall: ['Bước 5/5 · Nâng Nhà Chính lên cấp 2.' +
+            (tutorial.post_supply_gold ? ' Đã cấp hỗ trợ ' + tutorial.post_supply_gold + ' Vàng.' : ''), 'Chọn Nhà Chính'],
+        done: ['Đã hoàn thành hướng dẫn phát triển làng và nhận ' + tutorial.village_reward_g + ' G.'],
+    }[villageStep];
+    const waiting = job ? ' · Còn ' + Math.max(0, job.finishes_at - villageState.server_time) + ' giây.' :
+        villageStep === 'train_troops' && pendingBarrack && !barrack ? ' Nhà lính đang xây.' :
+        villageStep === 'train_troops' && training ? ' Quân đang huấn luyện.' : '';
+    element('tutorial-step').textContent = goal ? goal[0] + waiting : messages[stage];
+    const button = element('tutorial-village-action');
+    button.hidden = !goal?.[1];
+    button.textContent = job || (villageStep === 'train_troops' && pendingBarrack && !barrack) ? 'Xem việc thợ đang làm' : goal?.[1] ?? '';
     element('tutorial-place').hidden = stage !== 'place_cannon';
     element('tutorial-defend').hidden = stage !== 'defense_ready';
     element('tutorial-defend').disabled = tutorialBusy;
@@ -173,12 +196,8 @@ async function loadTutorial(start = false) {
     }
 }
 
-element('tutorial-place').addEventListener('click', () => {
-    if (!villageState) return;
-    const option = element('build-choice');
-    if (![...option.options].some((row) => row.value === 'DEF_1')) return;
-    option.value = 'DEF_1';
-    const config = catalog.find((row) => row.code === 'DEF_1' && row.level === 1);
+function suggestTutorialTile(config) {
+    if (!config) return;
     let placement;
     for (let y = 0; y <= villageState.map_height - config.height; y++) {
         for (let x = 0; x <= villageState.map_width - config.width; x++) {
@@ -193,10 +212,60 @@ element('tutorial-place').addEventListener('click', () => {
         element('tile-x').value = placement.x;
         element('tile-y').value = placement.y;
     }
+}
+
+function focusTutorialControl(id) {
+    const control = element(id);
+    control.scrollIntoView({ block: 'center' });
+    control.focus({ preventScroll: true });
+}
+
+function chooseTutorialBuilding(code) {
+    const option = element('build-choice');
+    if ([...option.options].some((row) => row.value === code)) {
+        option.value = code;
+        suggestTutorialTile(catalog.find((row) => row.code === code && row.level === 1));
+    }
     renderActions();
-    element('village-grid').scrollIntoView();
-    element('build-choice').focus({ preventScroll: true });
+    focusTutorialControl('build-choice');
+}
+
+element('tutorial-place').addEventListener('click', () => chooseTutorialBuilding('DEF_1'));
+element('tutorial-village-action').addEventListener('click', () => {
+    const stage = villageState?.tutorial?.post_stage;
+    if (stage === 'buy_builder') {
+        suggestTutorialTile(catalog.find((row) => row.code === 'BDH_1' && row.level === 1));
+        renderActions();
+        focusTutorialControl('buy-builder');
+        return;
+    }
+    const code = { build_gold_storage: 'STO_1', build_elixir_storage: 'STO_2', upgrade_hall: 'TOW_1', train_troops: 'BAR_1' }[stage];
+    const object = villageState.objects.find((row) => row.code === code);
+    if (object?.job_action && (stage !== 'train_troops' || object.job_action === 'build')) {
+        element('finish-choice').value = object.id;
+        renderBuilderTools();
+        focusTutorialControl('finish-choice');
+        return;
+    }
+    if (stage === 'upgrade_hall' && object) {
+        element('object-choice').value = object.id;
+        renderActions();
+        focusTutorialControl('object-choice');
+        return;
+    }
+    if (stage === 'train_troops' && object) {
+        element('production-action').value = 'train';
+        element('production-quantity').value = 1;
+        renderProduction();
+        const option = villageState.production.options.find((row) => row.action === 'train' && row.code === 'ARM_1');
+        if (option) element('production-option').value = productionKey(option);
+        renderProduction();
+        focusTutorialControl('production-option');
+        return;
+    }
+    if (code) chooseTutorialBuilding(code);
 });
+
 element('tutorial-defend').addEventListener('click', () => loadTutorial(true));
 element('tutorial-counter').addEventListener('click', () => {
     element('pve-army').value = 'trial';

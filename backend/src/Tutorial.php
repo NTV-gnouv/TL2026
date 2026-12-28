@@ -4,13 +4,14 @@ declare(strict_types=1);
 const TUTORIAL_DEFENSE_MS = 18000;
 const TUTORIAL_LAST_SPAWN_MS = 3500;
 const TUTORIAL_REWARD_G = 50;
+const TUTORIAL_VILLAGE_REWARD_G = 50;
 
 function tutorialState(PDO $db, int $baseId): ?array
 {
     $row = dbQuery($db, "SELECT stage, cannon_id, defense_finished_ms, counterattack_id,
         TIMESTAMPDIFF(MICROSECOND, '1970-01-01 00:00:00', defense_started_at) DIV 1000 AS started_ms,
-        completed_at FROM starter_tutorials WHERE base_id = ?", [$baseId])->fetch();
-    return $row ? $row + ['reward_g' => TUTORIAL_REWARD_G] : null;
+        completed_at, post_stage, post_supply_gold, post_completed_at FROM starter_tutorials WHERE base_id = ?", [$baseId])->fetch();
+    return $row ? $row + ['reward_g' => TUTORIAL_REWARD_G, 'village_reward_g' => TUTORIAL_VILLAGE_REWARD_G] : null;
 }
 
 function tutorialCannonPlaced(PDO $db, int $baseId, int $cannonId): void
@@ -139,4 +140,66 @@ function tutorialCounterattackWon(PDO $db, array &$village, int $battleId, int $
     if ($changed === 1) {
         applyResource($db, $village, 'premium_g', TUTORIAL_REWARD_G, 'tutorial-reward:v1', 'tutorial_reward');
     }
+}
+
+/** Advance from confirmed village state while the caller holds the base lock. */
+function advanceVillageTutorial(PDO $db, array &$village, ?array $tutorial): ?array
+{
+    if (!$tutorial || $tutorial['stage'] !== 'complete' || $tutorial['post_stage'] === 'done') {
+        return $tutorial;
+    }
+    $baseId = (int) $village['id'];
+    $initial = $tutorial['post_stage'];
+    $stage = $initial;
+    $completed = [];
+    $hallUnderUpgrade = false;
+    foreach ($village['objects'] as $object) {
+        if ($object['category'] === 'building' && $object['job_action'] !== 'build') {
+            $code = $object['code'];
+            $completed[$code] = max($completed[$code] ?? 0, (int) $object['level']);
+            if ($code === 'TOW_1' && $object['job_action'] === 'upgrade') {
+                $hallUnderUpgrade = true;
+            }
+        }
+    }
+    $trained = null;
+    $supply = $tutorial['post_supply_gold'];
+    while (true) {
+        $next = match ($stage) {
+            'buy_builder' => count($village['builders']) >= 2 ? 'build_gold_storage' : null,
+            'build_gold_storage' => isset($completed['STO_1']) ? 'build_elixir_storage' : null,
+            'build_elixir_storage' => isset($completed['STO_2']) ? 'train_troops' : null,
+            'train_troops' => ($trained ??= hasTrainedForTutorial($db, $baseId)) ? 'upgrade_hall' : null,
+            'upgrade_hall' => ($completed['TOW_1'] ?? 0) >= 2 ? 'done' : null,
+            default => null,
+        };
+        if ($next === null) {
+            break;
+        }
+        if ($next === 'upgrade_hall' && ($completed['TOW_1'] ?? 0) < 2 && !$hallUnderUpgrade) {
+            $cost = (int) (catalogAttributes($db, 'TOW_1', 2)['gold'] ?? 0);
+            $supply = max(0, min($cost, $village['capacity']['gold']) - $village['gold']);
+            if ($supply > 0) {
+                applyResource($db, $village, 'gold', $supply, 'tutorial-upgrade-supply:v1', 'tutorial_upgrade_supply');
+            }
+        }
+        if ($next === 'done') {
+            applyResource($db, $village, 'premium_g', TUTORIAL_VILLAGE_REWARD_G,
+                'tutorial-village-reward:v1', 'tutorial_village_reward');
+        }
+        $stage = $next;
+    }
+    if ($stage === $initial) {
+        return $tutorial;
+    }
+    dbQuery($db, "UPDATE starter_tutorials SET post_stage = ?, post_supply_gold = ?,
+        post_completed_at = CASE WHEN ? = 'done' THEN UTC_TIMESTAMP(3) ELSE NULL END
+        WHERE base_id = ?", [$stage, $supply, $stage, $baseId]);
+    return tutorialState($db, $baseId);
+}
+
+function hasTrainedForTutorial(PDO $db, int $baseId): bool
+{
+    return dbQuery($db, "SELECT 1 FROM objective_events WHERE base_id = ? AND kind = 'troop_completed' LIMIT 1",
+        [$baseId])->fetchColumn() !== false;
 }
