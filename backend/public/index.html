@@ -237,6 +237,15 @@
           <details open><summary>Nhật ký công thủ</summary><ul id="raid-history"></ul></details>
           <details><summary>Bảng Cúp</summary><ol id="raid-leaderboard"></ol></details>
         </div>
+        <dialog id="raid-replay" aria-labelledby="raid-replay-title">
+          <h3 id="raid-replay-title">Xem lại trận đánh</h3>
+          <p id="raid-replay-status" role="status"></p>
+          <canvas id="raid-replay-map" width="720" height="480" aria-label="Bản đồ phát lại"></canvas>
+          <label for="raid-replay-position">Vị trí phát</label>
+          <input id="raid-replay-position" type="range" min="0" max="0" value="0" disabled>
+          <button id="raid-replay-play" type="button" disabled>Phát</button>
+          <form method="dialog"><button>Đóng</button></form>
+        </dialog>
       </section>
       <section id="clan" class="panel village-panel" aria-labelledby="clan-title">
         <h2 id="clan-title">Bang hội</h2>

@@ -178,7 +178,7 @@ function stepDefenses(array &$buildings, array &$units, int $tick): void
     unset($building);
 }
 
-function simulateBattle(array $map, array $setup, array $commands, int $elapsedMs): array
+function simulateBattle(array $map, array $setup, array $commands, int $elapsedMs, ?callable $capture = null): array
 {
     $untilTick = intdiv(min(PVE_DURATION_MS, max(0, $elapsedMs)), PVE_TICK_MS);
     $buildings = [];
@@ -225,6 +225,9 @@ function simulateBattle(array $map, array $setup, array $commands, int $elapsedM
                 'attack_ticks' => $unit['attack_ticks'], 'move_ticks' => $unit['move_ticks'],
                 'prefer_defense' => $unit['prefer_defense'], 'next_tick' => $tick + 1,
             ];
+        }
+        if ($capture !== null && $tick < $untilTick && ($tick * PVE_TICK_MS) % 1000 === 0) {
+            $capture($tick * PVE_TICK_MS, $score, $buildings, $units, $defenders);
         }
     }
     return [

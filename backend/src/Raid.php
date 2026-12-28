@@ -222,14 +222,44 @@ function openRaid(PDO $db, int $baseId, string $key, string $hash): array
     throw new ApiError(409, 'Chưa có làng đối thủ phù hợp. Hãy thử lại khi có thêm người chơi.');
 }
 
-function simulateRaid(array $battle, array $commands, int $now): array
+function simulateRaid(array $battle, array $commands, int $now, ?callable $capture = null): array
 {
     requireEconomy($battle['engine_version'] === RAID_ENGINE, 'Phiên bản mô phỏng trận này chưa sẵn sàng.');
     return simulateBattle(
         json_decode($battle['defense_snapshot'], true, 512, JSON_THROW_ON_ERROR),
         json_decode($battle['attacker_snapshot'], true, 512, JSON_THROW_ON_ERROR), $commands,
         ($battle['ended_ms'] ?? $now) - $battle['started_ms'],
+        $capture,
     );
+}
+
+function raidReplay(PDO $db, int $accountId, mixed $input): array
+{
+    $id = is_string($input) ? filter_var($input, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
+    requireEconomy($id !== false, 'Mã trận không hợp lệ.', 422);
+    $baseId = raidBaseId($db, $accountId);
+    $battle = raidBattle($db, $id);
+    requireEconomy($battle !== null && $battle['ended_at'] !== null
+        && in_array($baseId, [(int) $battle['attacker_base_id'], (int) $battle['defender_base_id']], true),
+        'Không tìm thấy bản xem lại.', 404);
+    $frames = [];
+    $capture = static function (int $elapsed, array $score, array $buildings, array $units, array $defenders) use (&$frames): void {
+        $buildingFields = array_flip(['x', 'y', 'w', 'h', 'kind', 'hp', 'max_hp']);
+        $unitFields = array_flip(['x', 'y', 'code', 'hp', 'max_hp']);
+        $visibleUnits = static fn (array $units): array => array_values(array_map(
+            static fn (array $unit): array => array_intersect_key($unit, $unitFields),
+            array_filter($units, static fn (array $unit): bool => $unit['hp'] > 0),
+        ));
+        $frames[] = [
+            'elapsed_ms' => $elapsed, 'score' => $score,
+            'buildings' => array_map(static fn (array $object): array => array_intersect_key($object, $buildingFields), array_values($buildings)),
+            'units' => $visibleUnits($units), 'defenders' => $visibleUnits($defenders),
+        ];
+    };
+    $final = simulateRaid($battle, pveCommands($db, $id), (int) $battle['ended_ms'], $capture);
+    $capture($final['elapsed_ms'], $final['score'], $final['buildings'], $final['units'], $final['defenders']);
+    $map = json_decode($battle['defense_snapshot'], true, 512, JSON_THROW_ON_ERROR);
+    return ['width' => $map['width'], 'height' => $map['height'], 'frames' => $frames];
 }
 
 function finalizeRaid(PDO $db, array &$battle, array $state, array $attacker, array $defender, int $now): void

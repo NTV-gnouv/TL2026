@@ -113,6 +113,7 @@ Trong cổng làng, mở **Công thành PvP**, huấn luyện Chiến binh, Cung
 | API | Kết quả |
 | --- | --- |
 | `GET /api/raid` | Trận công gần nhất, số Cúp, phí tìm, bảo vệ, nhật ký và bảng Cúp |
+| `GET /api/raid/replay?battle_id=…` | Phát lại trận công thủ đã chốt cho hai người tham gia, dùng bản đồ và lệnh đã lưu |
 | `POST /api/raid/action` | Tìm trận, gửi lệnh thả quân hoặc kết thúc. Cần `Idempotency-Key` |
 
 ```json

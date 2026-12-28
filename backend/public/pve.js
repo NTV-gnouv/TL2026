@@ -76,11 +76,7 @@ export function createBattlePanel(api, refreshVillage, mode = 'pve') {
                 const protection = Math.max(shield_until ?? 0, guard_until ?? 0) - server_time;
                 element('pve-progress').textContent = state.trophies + ' Cúp · Phí tìm trận ' + state.search_fee + ' vàng · ' +
                     (protection > 0 ? 'Bảo vệ còn ' + Math.ceil(protection / 60) + ' phút. Tìm được đối thủ sẽ bỏ bảo vệ.' : 'Làng đang mở cho đối thủ tìm trận.');
-                renderList(element('raid-history'), state.history.map((item) =>
-                    (item.direction === 'defense' ? 'Thủ' : 'Công') + ' · ' + item.opponent_name + ' · ' +
-                    item.stars + ' sao tấn công · ' + formatDelta(item.trophy_delta) + ' Cúp · ' +
-                    item.loot_gold + ' vàng / ' + item.loot_elixir + ' dầu / ' + item.loot_dark_elixir + ' dầu đen'),
-                'Chưa có trận công thủ.');
+                renderRaidHistory(state.history);
                 renderList(element('pve-leaderboard'), state.leaderboard.map((row) => row.name + ' · ' + row.trophies + ' Cúp'), 'Chưa có lãnh địa.');
             } else {
                 element('pve-title').textContent = state.stage.display_code;
@@ -188,6 +184,7 @@ export function createBattlePanel(api, refreshVillage, mode = 'pve') {
             if (enabled && !document.hidden && battle?.status !== 'active') requestStatus();
         }, isWar ? 4000 : 15000);
     }
+    if (isRaid) bindRaidReplay(api);
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden && enabled) requestStatus();
     });
@@ -247,6 +244,92 @@ export function createBattlePanel(api, refreshVillage, mode = 'pve') {
             render(null);
         },
     };
+}
+
+function renderRaidHistory(history) {
+    const list = document.getElementById('raid-history');
+    const signature = JSON.stringify(history);
+    if (list.dataset.history === signature) return;
+    list.dataset.history = signature;
+    renderList(list, history.map((item) =>
+        (item.direction === 'defense' ? 'Thủ' : 'Công') + ' · ' + item.opponent_name + ' · ' +
+        item.stars + ' sao tấn công · ' + formatDelta(item.trophy_delta) + ' Cúp · ' +
+        item.loot_gold + ' vàng / ' + item.loot_elixir + ' dầu / ' + item.loot_dark_elixir + ' dầu đen'),
+    'Chưa có trận công thủ.');
+    history.forEach((item, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.battleId = item.id;
+        button.textContent = 'Xem lại';
+        list.children[index].append(' ', button);
+    });
+}
+
+function bindRaidReplay(api) {
+    const dialog = document.getElementById('raid-replay');
+    const canvas = document.getElementById('raid-replay-map');
+    const status = document.getElementById('raid-replay-status');
+    const position = document.getElementById('raid-replay-position');
+    const play = document.getElementById('raid-replay-play');
+    let replay;
+    let timer;
+    let request = 0;
+
+    function pause() {
+        clearTimeout(timer);
+        timer = undefined;
+        play.textContent = 'Phát';
+    }
+
+    function draw(index) {
+        position.value = index;
+        const frame = replay.frames[index];
+        drawMap(canvas, { width: replay.width, height: replay.height, ...frame });
+        status.textContent = (frame.elapsed_ms / 1000).toLocaleString('vi-VN') + ' giây · ' +
+            frame.score.stars + ' sao · ' + frame.score.destruction_bp / 100 + '% phá hủy';
+    }
+
+    function advance() {
+        const index = Number(position.value);
+        const next = replay.frames[index + 1];
+        if (!next) return pause();
+        play.textContent = 'Tạm dừng';
+        timer = setTimeout(() => {
+            draw(index + 1);
+            advance();
+        }, next.elapsed_ms - replay.frames[index].elapsed_ms);
+    }
+
+    document.getElementById('raid-history').addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-battle-id]');
+        if (!button) return;
+        const current = ++request;
+        canvas.hidden = position.disabled = play.disabled = true;
+        status.textContent = 'Đang tải bản xem lại…';
+        dialog.showModal();
+        try {
+            const result = await api('raid/replay?battle_id=' + encodeURIComponent(button.dataset.battleId));
+            if (!dialog.open || request !== current) return;
+            replay = result;
+            position.max = replay.frames.length - 1;
+            canvas.hidden = false;
+            position.disabled = play.disabled = replay.frames.length < 2;
+            draw(0);
+            advance();
+        } catch (error) {
+            if (dialog.open && request === current) status.textContent = error.message;
+        }
+    });
+    position.addEventListener('input', () => {
+        pause();
+        draw(Number(position.value));
+    });
+    play.addEventListener('click', () => {
+        if (timer !== undefined) return pause();
+        if (position.value === position.max) draw(0);
+        advance();
+    });
+    dialog.addEventListener('close', pause);
 }
 
 function formatDelta(delta) {
