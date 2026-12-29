@@ -198,8 +198,11 @@ Trong cổng làng, mở **Vật phẩm và thợ xây**. Làng có thể nhận
 | `clear` | `object_id` |
 | `claim_obstacle` | `object_id` của vật cản đã dọn |
 | `buy_builder` | `slot`, `x`, `y` |
+| `cancel_job` | `object_id` và `job_ref` của thợ đang làm việc trong `village.builders` |
 | `quote_finish` | `object_id` của việc đang chạy |
 | `quick_finish` | `quote` từ báo giá |
+
+Hủy dọn trả lại chi phí đã trừ. Hủy xây hoặc nâng cấp hoàn một nửa, làm tròn xuống theo từng tài nguyên. Máy chủ đối chiếu giao dịch gốc, giữ công việc nếu kho thiếu chỗ nhận tiền hoàn và vô hiệu báo giá G sau khi hủy. Bước tân thủ bắt buộc vẫn áp dụng giới hạn hành động.
 
 Nhận túi, dùng vật phẩm, mua thợ và hoàn thành nhanh được chốt cùng thay đổi kho hoặc sổ G trong giao dịch của làng. Phiếu dọn dùng ID vật cản làm khóa duy nhất. Đã kiểm thử trên nhiều tiến trình PHP: nhận túi đồng thời, dùng lại vật phẩm, kho đầy, vật phẩm hết hạn, mua thợ đồng thời, giới hạn năm, báo giá hết hạn, việc tự hoàn thành trước xác nhận, hai lần xác nhận cùng báo giá và nhận thưởng dọn lại.
 

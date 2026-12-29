@@ -301,6 +301,7 @@ function changeVillage(PDO $db, int $accountId, array $body): array
             'claim_obstacle' => claimObstacleReward($db, $village, $body),
             'buy_builder' => buyBuilderHut($db, $village, $body, $key),
             'build_walls' => buildWallRow($db, $village, $body, $key, $now),
+            'cancel_job' => cancelBuilderJob($db, $village, $body, $key),
             'quote_finish' => quoteBuilderFinish($db, $baseId, $body, $now),
             'quick_finish' => quickFinishBuilder($db, $village, $body, $key, $now),
             'claim_timed' => claimTimedObjective($db, $village, $body),

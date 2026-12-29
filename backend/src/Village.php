@@ -103,7 +103,10 @@ function villageSnapshot(PDO $db, array $village, int $now): array
         FROM builders b LEFT JOIN builder_jobs j ON j.base_id = b.base_id AND j.builder_slot = b.slot
         WHERE b.base_id = ? ORDER BY b.slot', [$village['id']])->fetchAll();
     foreach ($village['builders'] as &$worker) {
-        if ($worker['object_id']) $worker['finish_price_g'] = builderFinishPrice($worker['finishes_at'] - $now);
+        if (!$worker['object_id']) continue;
+        $worker['finish_price_g'] = builderFinishPrice($worker['finishes_at'] - $now);
+        $purchase = builderPurchase($db, (int) $village['id'], $worker);
+        if ($purchase !== null) $worker['job_ref'] = hash('sha256', $purchase);
     }
     unset($worker);
     $village['server_time'] = $now;

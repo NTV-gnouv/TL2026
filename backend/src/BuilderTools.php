@@ -105,6 +105,52 @@ function builderJob(PDO $db, int $baseId, mixed $id): array
     return $job;
 }
 
+// Resolve the original purchase, including retries of the same upgrade after a cancellation.
+function builderPurchase(PDO $db, int $baseId, array $job): ?string
+{
+    $key = dbQuery($db, "SELECT operation_key FROM village_operations
+        WHERE base_id = ? AND created_at >= FROM_UNIXTIME(?) AND JSON_VALUE(result, '$.object_id') = ?
+          AND JSON_VALUE(result, '$.action') = ? AND JSON_VALUE(result, '$.finishes_at') = ?
+        ORDER BY created_at DESC LIMIT 1",
+        [$baseId, $job['starts_at'], $job['object_id'], $job['action'], $job['finishes_at']])->fetchColumn();
+    return $key === false ? null : $key;
+}
+
+function cancelBuilderJob(PDO $db, array &$village, array $body, string $key): array
+{
+    $base = (int) $village['id'];
+    $job = builderJob($db, $base, $body['object_id'] ?? null);
+    $action = $job['action'];
+    requireEconomy(in_array($action, ['clear','build','upgrade'], true), 'Không thể hủy việc này.');
+    $job['starts_at'] = strtotime($job['starts_at'].' UTC');
+    $job['finishes_at'] = $job['finished_epoch'];
+    $paid = builderPurchase($db, $base, $job);
+    requireEconomy($paid !== null && ($body['job_ref'] ?? '') === hash('sha256', $paid), 'Công việc đã thay đổi. Hãy chọn lại.');
+    $refund = [];
+    $divisor = $action === 'clear' ? 1 : 2;
+    foreach (dbQuery($db, 'SELECT resource, delta FROM resource_ledger
+        WHERE base_id = ? AND operation_key = ? AND reason = ? AND delta < 0', [$base, $paid, $action]) as $charge) {
+        $refund[$charge['resource']] = intdiv(-(int) $charge['delta'], $divisor);
+    }
+    $uranium = (int) dbQuery($db, 'SELECT amount FROM personal_uranium_ledger
+        WHERE base_id = ? AND operation_key = ?', [$base, $paid])->fetchColumn();
+    requireRewardSpace($db, $village, array_filter($refund));
+    foreach ($refund as $field => $amount) {
+        if ($amount) applyResource($db, $village, $field, $amount, $key, 'cancel_'.$action);
+    }
+    if ($uranium > 1) {
+        $refund['uranium'] = intdiv($uranium, 2);
+        dbQuery($db, 'UPDATE personal_uranium SET balance = balance + ? WHERE base_id = ?', [$refund['uranium'], $base]);
+    }
+    $id = $job['object_id'];
+    dbQuery($db, 'DELETE FROM builder_finish_quotes WHERE base_id = ? AND object_id = ?', [$base, $id]);
+    dbQuery($db, 'DELETE FROM builder_jobs WHERE base_id = ? AND object_id = ?', [$base, $id]);
+    if ($action === 'build') {
+        dbQuery($db, 'DELETE FROM base_objects WHERE base_id = ? AND id = ?', [$base, $id]);
+    }
+    return ['action'=>'cancel_job', 'object_id'=>$id, 'cancelled'=>$action, 'refund'=>$refund];
+}
+
 function jobSignature(array $job): string
 {
     return hash('sha256', json_encode($job, JSON_THROW_ON_ERROR));
