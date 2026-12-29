@@ -74,14 +74,14 @@ Cổng làng có mục **Huấn luyện, phép và nghiên cứu**. Làng mới 
 - Mỗi nhà lính hoặc nhà phép xử lý hàng FIFO riêng. Một lô giữ chỗ ngay khi được đăng ký và giải phóng phần chỗ giữ khi từng quân hoặc phép vào kho. Sức chứa kho quân lấy từ Trại quân và sức chứa phép lấy từ Nhà phép đã hoàn thành.
 - Nhà lính thường mở nhóm `ARM_` có sức chứa và thời gian huấn luyện được cấu hình. Nhà lính dầu đen mở nhóm `DAR_` đủ điều kiện. Phép nhà máy có sức chứa dương và yêu cầu cấp hợp lệ nằm trong phạm vi triển khai. Anh hùng, quân triệu hồi và phép đặc biệt cần luồng riêng.
 - Tốc độ, giá huấn luyện lấy từ `Troop2` theo cấp. Chỗ ở và điều kiện mở khóa lấy từ `TroopBase`. Thời gian chế lấy từ `SpellBase`, giá chế và thông số nghiên cứu lấy từ `SpellLevel`. Hàng nhà lính giới hạn bằng sức chứa `queueLength` của cơ sở.
-- Có tối đa một nghiên cứu đang chạy mỗi làng. Quân và phép đã có hoặc đang trong hàng giữ cấp đã ghi, còn công việc mới dùng cấp vừa nghiên cứu. Nâng cấp cơ sở sản xuất đợi hàng đợi của cơ sở xử lý hết.
+- Có tối đa một nghiên cứu đang chạy mỗi làng. Khi hoàn thành, cấp mới áp dụng cho kho, hàng đợi và lượt sản xuất tiếp theo. Trận đã bắt đầu và quân viện đã gửi giữ nguyên cấp. Nâng cấp cơ sở sản xuất đợi hàng đợi của cơ sở xử lý hết.
 - API đối soát các việc đến hạn khi đọc hoặc thao tác làng. Phần đã hoàn thành được chuyển vào kho và cập nhật/xóa khỏi hàng trong cùng giao dịch. Các hàng đợi và cấp nghiên cứu dùng bảng đã có trong schema, nên không cần migration mới cho mốc này.
 
 Đã thử huấn luyện theo đồng hồ thật và xác nhận FIFO, chuyển từng đơn vị, giới hạn sức chứa, khóa cấp cơ sở và retry không tạo quân trùng. Kiểm tra phép và nghiên cứu dùng cơ sở thử và đưa thời điểm hoàn thành về quá khứ để xác minh đối soát. Các tài khoản thử đã được dọn sau kiểm tra.
 
 ## Mốc PvE thời gian thực
 
-Trong cổng làng, bấm **Đến trận PvE → Vào trận**. Có thể chọn **Quân tập trận** ngay hoặc chọn **Quân trong làng** để dùng Chiến binh, Cung thủ và Gã khổng lồ đã huấn luyện. Chọn loại quân rồi bấm vào vùng xanh ngoài phạm vi bảo vệ của công trình. Nút **Kết thúc trận** chốt kết quả hiện tại. Tải lại trang sẽ nối lại trận đang chạy.
+Trong cổng làng, bấm **Đến trận PvE → Vào trận**. Có thể chọn **Quân tập trận** ngay hoặc chọn **Quân trong làng** để dùng quân đã huấn luyện tại Nhà lính hoặc Nhà X-Men. Chọn loại quân rồi bấm vào vùng xanh ngoài phạm vi bảo vệ của công trình. Nút **Kết thúc trận** chốt kết quả hiện tại. Tải lại trang sẽ nối lại trận đang chạy.
 
 **Đồn tiền tiêu** là màn tập trận mới có mã 1001. Quân tập trận và mức thưởng tham chiếu metadata màn 1 trong XAPK. Bố cục, HP phòng thủ và kích thước lưới được đặt riêng để thử backend. 50 màn gốc vẫn giữ nguyên metadata và bố cục phòng thủ chưa xác minh.
 
@@ -108,7 +108,7 @@ Ví dụ payload:
 
 ## Mốc PvP, Cúp và bảo vệ căn cứ
 
-Trong cổng làng, mở **Công thành PvP**, huấn luyện Chiến binh, Cung thủ hoặc Gã khổng lồ và bấm **Tìm đối thủ**. Cần một làng của người chơi khác đang đủ điều kiện. Chọn quân và bấm hai dải ô ngoài rìa để thả. Quân trong làng bị trừ khi thả thành công. Tải lại trang nối lại trận. Nhật ký hiển thị cả công lẫn thủ và Bảng Cúp lấy số dư Cúp hiện tại của các làng.
+Trong cổng làng, mở **Công thành PvP**, huấn luyện quân và bấm **Tìm đối thủ**. Cần một làng của người chơi khác đang đủ điều kiện. Chọn quân và bấm hai dải ô ngoài rìa để thả. Quân trong làng bị trừ khi thả thành công. Tải lại trang nối lại trận. Nhật ký hiển thị cả công lẫn thủ và Bảng Cúp lấy số dư Cúp hiện tại của các làng.
 
 | API | Kết quả |
 | --- | --- |
@@ -136,7 +136,7 @@ Tải lại cổng làng rồi mở **Bang hội**. Có thể tạo bang mở, b
 
 Trong bang, chọn **Xin quân công** hoặc **Xin quân thủ**. Đồng đội chọn yêu cầu của bạn và số quân trong kho của họ. Viện binh hai nhóm dùng chung sức chứa Nhà Bang, lấy từ `ClanCastle`, nhưng được xếp riêng theo mục đích. Gửi quân trừ kho người gửi trong cùng giao dịch. Yêu cầu tự đóng khi kho viện đầy.
 
-- Quân viện công xuất hiện trong lựa chọn quân khi dùng đội quân trong làng. Server chỉ trừ khi thả thành công. Chiến binh, Cung thủ và Gã khổng lồ được hỗ trợ.
+- Quân viện công xuất hiện trong lựa chọn quân khi dùng đội quân trong làng. Server chỉ trừ khi thả thành công. Danh sách lấy từ unlockedUnit của hai loại nhà lính.
 - Quân viện thủ nằm trong bản chụp phòng thủ của PvP và bang chiến. Chúng tự xuất quân khi địch vào tầm Nhà Bang, di chuyển và đánh địch. Ở bản thử, quân viện thủ vẫn được giữ làm lực lượng cố định sau trận. Người chơi có thể đóng yêu cầu đang mở. Luồng giải tán quân viện và chuyển quyền bang chủ là phần mở rộng sau.
 
 ### Bang chiến

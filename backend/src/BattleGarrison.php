@@ -50,8 +50,12 @@ function stepUnitSkirmish(array $map, array $buildings, array &$fighters, array 
         return;
     }
     $fields = [];
-    foreach ($fighters as &$unit) {
+    foreach ($fighters as $index => &$unit) {
         if ($unit['hp'] <= 0 || $unit['next_tick'] > $tick) {
+            continue;
+        }
+        if (!empty($unit['heal'])) {
+            if ($pursue) healAlly($fighters, $index, $tick);
             continue;
         }
         $best = $unit['range'] + 1;
@@ -78,7 +82,7 @@ function stepUnitSkirmish(array $map, array $buildings, array &$fighters, array 
                     }
                 }
                 $fields[$range] = makeBattleField($map, $enemyTiles,
-                    blockedBattleTiles($buildings, $map['width']), $range, false);
+                    blockedBattleTiles($buildings, $map['width']), $range, 'NONE');
             }
             $tile = $unit['y'] * $map['width'] + $unit['x'];
             $next = $fields[$range][$tile]['next'] ?? $tile;

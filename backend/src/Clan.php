@@ -96,7 +96,7 @@ function clanStatus(PDO $db, int $accountId): array
     }
     $reinforcements = reinforcementRows($db, $baseId);
     $donatable = dbQuery($db, "SELECT code, level, quantity FROM army_inventory
-        WHERE base_id = ? AND category = 'troop' AND quantity > 0 AND code IN ('ARM_1','ARM_2','ARM_4')
+        WHERE base_id = ? AND category = 'troop' AND quantity > 0
         ORDER BY code, level", [$baseId])->fetchAll();
     return [
         'base_id' => $baseId, 'clan' => $member, 'directory' => $directory, 'members' => $members,
@@ -122,9 +122,9 @@ function donateClanTroops(PDO $db, array $clan, int $donor, array $body): array
     $code = $body['code'] ?? null;
     $level = $body['level'] ?? null;
     $quantity = $body['quantity'] ?? null;
-    requireEconomy(in_array($code, PVE_UNIT_CODES, true) && is_int($level) && $level > 0
-        && is_int($quantity) && $quantity > 0 && $quantity <= 50, 'Thông tin quân viện không hợp lệ.', 422);
     $rules = productionRules($db)['troop'];
+    requireEconomy(is_string($code) && isset($rules[$code]) && is_int($level) && $level > 0
+        && is_int($quantity) && $quantity > 0 && $quantity <= 50, 'Thông tin quân viện không hợp lệ.', 422);
     $used = reinforcementSpace(reinforcementRows($db, $recipient), $rules);
     $capacity = reinforcementCapacity($db, $recipient);
     $space = $quantity * (int) $rules[$code]['housingSpace'];
@@ -166,7 +166,7 @@ function defenseGarrison(PDO $db, int $baseId, array $buildings): array
     $army = [];
     foreach ($rows as $row) {
         $code = $row['code'];
-        if (!in_array($code, PVE_UNIT_CODES, true) || !isset($levels[$code][$row['level']])) {
+        if (!isset($rules[$code]) || !isset($levels[$code][$row['level']])) {
             continue;
         }
         $unit = battleUnit($row, $rules[$code], $levels[$code][$row['level']], (int) $row['quantity']);

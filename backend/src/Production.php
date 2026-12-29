@@ -10,6 +10,13 @@ function productionRules(PDO $db): array
     if (!isset($rules['TroopBase'], $rules['SpellBase'])) {
         throw new RuntimeException('Production catalog rules are missing.');
     }
+    // TroopBase also includes heroes. Only barracks unlocks belong in training and deployment.
+    $unlocks = [];
+    foreach ($db->query("SELECT attributes FROM catalog_entries WHERE category='building' AND code IN ('BAR_1','BAR_2')") as $row) {
+        $unit = json_decode($row['attributes'], true, 512, JSON_THROW_ON_ERROR)['unlockedUnit'] ?? null;
+        if ($unit) $unlocks[$unit] = true;
+    }
+    $rules['TroopBase'] = array_intersect_key($rules['TroopBase'], $unlocks);
     return ['troop' => $rules['TroopBase'], 'spell' => $rules['SpellBase']];
 }
 
@@ -48,7 +55,9 @@ function productionJobs(PDO $db, int $baseId): array
 
 function settleProduction(PDO $db, int $baseId, int $now): void
 {
-    foreach (productionJobs($db, $baseId) as $job) {
+    $jobs = productionJobs($db, $baseId);
+    // Resolve research first, including batches ending on the same tick.
+    foreach ($jobs as $job) {
         if ($job['starts_at'] > $now) {
             continue;
         }
@@ -57,11 +66,22 @@ function settleProduction(PDO $db, int $baseId, int $now): void
                 dbQuery($db, 'INSERT INTO research_levels (base_id, category, code, level) VALUES (?, ?, ?, ?)
                     ON DUPLICATE KEY UPDATE level = GREATEST(level, VALUES(level))',
                     [$baseId, $job['category'], $job['code'], $job['level']]);
+                $params = [$baseId, $job['category'], $job['code'], $job['level']];
+                dbQuery($db, 'INSERT INTO army_inventory (base_id, category, code, level, quantity)
+                    SELECT base_id, category, code, ?, SUM(quantity) FROM army_inventory
+                    WHERE base_id=? AND category=? AND code=? AND level<? GROUP BY base_id, category, code
+                    ON DUPLICATE KEY UPDATE quantity = army_inventory.quantity + VALUES(quantity)', [$job['level'], ...$params]);
+                dbQuery($db, 'UPDATE army_inventory SET quantity=0 WHERE base_id=? AND category=? AND code=? AND level<?', $params);
+                dbQuery($db, "UPDATE production_jobs SET level=? WHERE base_id=? AND category=? AND code=? AND level<? AND action!='research'",
+                    [$job['level'], ...$params]);
                 dbQuery($db, 'DELETE FROM production_jobs WHERE id = ?', [$job['id']]);
+                $jobs = productionJobs($db, $baseId);
+                break;
             }
-            continue;
         }
-
+    }
+    foreach ($jobs as $job) {
+        if ($job['action'] === 'research' || $job['starts_at'] > $now) continue;
         // A batch keeps a fixed deadline and advances its start as individual units complete.
         $unitTime = max(1, intdiv($job['finishes_at'] - $job['starts_at'], $job['quantity']));
         $complete = $job['finishes_at'] <= $now ? $job['quantity']
@@ -238,6 +258,7 @@ function startProduction(PDO $db, array &$village, array $body, string $key, int
         }
     }
     requireEconomy($option !== null, 'Cơ sở chưa hoàn thành hoặc chưa đủ cấp mở khóa.');
+    requireEconomy(!isset($body['level']) || $body['level'] === $option['level'], 'Cấp đã thay đổi, hãy chọn lại.');
     $space = $option['space'] * $quantity;
     $starts = $now;
     $queuedSpace = 0;

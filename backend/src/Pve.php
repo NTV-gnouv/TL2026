@@ -2,7 +2,6 @@
 declare(strict_types=1);
 
 const PRACTICE_STAGE = 1001;
-const PVE_UNIT_CODES = ['ARM_1', 'ARM_2', 'ARM_4'];
 
 function pveNow(): int
 {
@@ -40,17 +39,15 @@ function battleArmy(PDO $db, int $baseId, string $mode, array $stage): array
     }
 
     $army = [];
-    $allowance = 60;
     foreach ($rows as $row) {
         $code = $row['code'];
         $level = (int) $row['level'];
-        if (!in_array($code, PVE_UNIT_CODES, true) || $row['quantity'] < 1 || $allowance < 1) {
+        if (!isset($rules[$code], $levels[$code][$level]) || $row['quantity'] < 1) {
             continue;
         }
         $rule = $rules[$code];
         $stats = $levels[$code][$level];
-        $quantity = min($allowance, (int) $row['quantity']);
-        $allowance -= $quantity;
+        $quantity = (int) $row['quantity'];
         $army[] = battleUnit($row, $rule, $stats, $quantity);
     }
     return $army;
@@ -68,6 +65,9 @@ function battleUnit(array $row, array $rule, array $stats, int $quantity): array
         'range' => max(1, (int) floor($rule['attackRange'])),
         'attack_ticks' => max(1, (int) round($rule['attackSpeed'] * 1000 / PVE_TICK_MS)),
         'move_ticks' => max(1, (int) ceil(24 / $rule['moveSpeed'])),
+        'favorite' => $rule['favoriteTarget'],
+        'scale' => $rule['dmgScale'] ?? 1, 'wall_damage' => $stats['damageVsWalls'] ?? 0,
+        'heal' => $stats['healsPerAttack'] ?? 0,
         'prefer_defense' => $rule['favoriteTarget'] === 'DEF',
     ];
 }
@@ -236,7 +236,7 @@ function startPractice(PDO $db, array &$village, array $body, int $now): int
         requireEconomy(count($chosen) === count($selection), 'Đội hình không còn hợp lệ.', 422);
         $army = $chosen;
     }
-    requireEconomy($army !== [], 'Cần Chiến binh, Cung thủ hoặc Gã khổng lồ đã huấn luyện.');
+    requireEconomy($army !== [], 'Chưa có quân sẵn sàng. Hãy luyện quân trước khi tấn công.');
     dbQuery($db, "INSERT INTO battles (attacker_base_id, mode, stage_code, defense_snapshot, engine_version, started_at)
         VALUES (?, 'campaign', ?, ?, ?, ?)",
         [$baseId, (string) PRACTICE_STAGE, $stage['defense_layout'], PVE_ENGINE, pveDate($now)]);
@@ -272,7 +272,7 @@ function writePveCommand(PDO $db, array $battle, array $state, array $body, int 
                     [$battle['attacker_base_id'], $unit['donation_id']])->rowCount();
             } else {
                 $used = dbQuery($db, "UPDATE army_inventory SET quantity = quantity - 1
-                    WHERE base_id = ? AND category = 'troop' AND code = ? AND level = ? AND quantity > 0",
+                    WHERE base_id = ? AND category = 'troop' AND code = ? AND level >= ? AND quantity > 0 ORDER BY level LIMIT 1",
                     [$battle['attacker_base_id'], $unit['code'], $unit['level']])->rowCount();
             }
             requireEconomy($used === 1, 'Kho quân hiện không đủ quân để thả.');

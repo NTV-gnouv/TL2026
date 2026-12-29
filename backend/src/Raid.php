@@ -200,7 +200,7 @@ function openRaid(PDO $db, int $baseId, string $key, string $hash): array
         }
         requireEconomy(!activeOutgoing($db, $baseId), 'Hãy kết thúc trận đang đánh trước khi tìm đối thủ.');
         $army = battleArmy($db, $baseId, 'owned', []);
-        requireEconomy($army !== [], 'Cần huấn luyện Chiến binh, Cung thủ hoặc Gã khổng lồ trước khi tìm trận.');
+        requireEconomy($army !== [], 'Cần huấn luyện quân trước khi tìm trận.');
         $map = raidSnapshot($db, $bases[$defenderId]);
         $fee = raidFee($db, $baseId);
         if ($fee > 0) {

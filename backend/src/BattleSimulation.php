@@ -88,7 +88,17 @@ function blockedBattleTiles(array $buildings, int $width): array
     return $blocked;
 }
 
-function battleTargets(array $buildings, bool $preferDefense, bool $wallFallback): array
+function isPreferredTarget(string $kind, string $favorite): bool
+{
+    return match ($favorite) {
+        'RES' => $kind === 'storage' || $kind === 'mine',
+        'WAL' => $kind === 'wall',
+        'DEF' => $kind === 'defense',
+        default => false,
+    };
+}
+
+function battleTargets(array $buildings, string $favorite, bool $wallFallback): array
 {
     $preferred = [];
     $normal = [];
@@ -96,7 +106,7 @@ function battleTargets(array $buildings, bool $preferDefense, bool $wallFallback
         if ($building['hp'] <= 0 || ($building['kind'] === 'wall' && !$wallFallback)) {
             continue;
         }
-        if ($preferDefense && $building['kind'] === 'defense') {
+        if (isPreferredTarget($building['kind'], $favorite)) {
             $preferred[$id] = $building;
         } else {
             $normal[$id] = $building;
@@ -106,13 +116,13 @@ function battleTargets(array $buildings, bool $preferDefense, bool $wallFallback
 }
 
 // A multi-source BFS is shared by all units of the same range and targeting mode.
-function makeBattleField(array $map, array $buildings, array $blocked, int $range, bool $preferDefense): array
+function makeBattleField(array $map, array $buildings, array $blocked, int $range, string $favorite): array
 {
     $width = $map['width'];
     $height = $map['height'];
     $field = [];
     foreach ([false, true] as $includeWalls) {
-        foreach (battleTargets($buildings, $preferDefense, $includeWalls) as $targets) {
+        foreach (battleTargets($buildings, $favorite, $includeWalls || $favorite === 'WAL') as $targets) {
             $frontier = [];
             foreach ($targets as $targetId => $target) {
                 for ($y = max(0, $target['y'] - $range); $y < min($height, $target['y'] + $target['h'] + $range); $y++) {
@@ -145,16 +155,46 @@ function makeBattleField(array $map, array $buildings, array $blocked, int $rang
     return $field;
 }
 
+function healAlly(array &$units, int $index, int $tick): void
+{
+    $unit = &$units[$index];
+    $nearest = null;
+    $distance = PHP_INT_MAX;
+    foreach ($units as $i => $ally) {
+        if ($ally['hp'] <= 0 || $ally['hp'] >= $ally['max_hp'] || $i === $index) continue;
+        $d = abs($ally['x'] - $unit['x']) + abs($ally['y'] - $unit['y']);
+        if ($d < $distance) {
+            $nearest = $i;
+            $distance = $d;
+        }
+    }
+    if ($nearest === null) return;
+    $ally = $units[$nearest];
+    if ($distance <= $unit['range']) {
+        $units[$nearest]['hp'] = min($ally['max_hp'], $ally['hp'] + $unit['heal']);
+        $unit['next_tick'] = $tick + $unit['attack_ticks'];
+    } else {
+        $axis = $ally['x'] === $unit['x'] ? 'y' : 'x';
+        $unit[$axis] += ($ally[$axis] <=> $unit[$axis]);
+        $unit['next_tick'] = $tick + $unit['move_ticks'];
+    }
+}
+
 function stepBattleUnits(array $map, array &$buildings, array &$units, int $tick, array &$fieldCache): void
 {
     $width = $map['width'];
-    foreach ($units as &$unit) {
+    foreach ($units as $index => &$unit) {
         if ($unit['hp'] <= 0 || $unit['next_tick'] > $tick) {
             continue;
         }
-        $key = $unit['range'] . ':' . (int) $unit['prefer_defense'];
+        if (($unit['heal'] ?? 0) > 0) {
+            healAlly($units, $index, $tick);
+            continue;
+        }
+        $favorite = $unit['favorite'] ?? ($unit['prefer_defense'] ? 'DEF' : 'NONE');
+        $key = $unit['range'] . ':' . $favorite;
         $fieldCache[$key] ??= makeBattleField($map, $buildings, blockedBattleTiles($buildings, $width),
-            $unit['range'], $unit['prefer_defense']);
+            $unit['range'], $favorite);
         $tile = $unit['y'] * $width + $unit['x'];
         $step = $fieldCache[$key][$tile] ?? null;
         if ($step === null) {
@@ -163,7 +203,12 @@ function stepBattleUnits(array $map, array &$buildings, array &$units, int $tick
         if ($step['next'] === $tile) {
             $target = &$buildings[$step['target']];
             $unit['strike'] = ['tick' => $tick, 'x' => $target['x'] + $target['w'] / 2, 'y' => $target['y'] + $target['h'] / 2];
-            $target['hp'] = max(0, $target['hp'] - $unit['damage']);
+            $damage = $unit['damage'];
+            if (isPreferredTarget($target['kind'], $favorite)) {
+                $damage = $favorite === 'WAL' && !empty($unit['wall_damage'])
+                    ? $unit['wall_damage'] : $damage * max(1, $unit['scale'] ?? 1);
+            }
+            $target['hp'] = max(0, $target['hp'] - $damage);
             if ($target['hp'] === 0) {
                 $fieldCache = [];
             }
@@ -245,9 +290,11 @@ function simulateBattle(array $map, array $setup, array $commands, int $elapsedM
             $unit = $available[$payload['unit_key']];
             $remaining[$payload['unit_key']]--;
             $units[$command['sequence_no']] = [
-                'id' => $command['sequence_no'], 'code' => $unit['code'], 'x' => $payload['x'], 'y' => $payload['y'],
+                'id' => $command['sequence_no'], 'code' => $unit['code'], 'level' => $unit['level'] ?? 1, 'x' => $payload['x'], 'y' => $payload['y'],
                 'hp' => $unit['hp'], 'max_hp' => $unit['hp'], 'range' => $unit['range'], 'damage' => $unit['damage'],
                 'attack_ticks' => $unit['attack_ticks'], 'move_ticks' => $unit['move_ticks'],
+                'favorite' => $unit['favorite'] ?? null, 'scale' => $unit['scale'] ?? 1,
+                'heal' => $unit['heal'] ?? 0, 'wall_damage' => $unit['wall_damage'] ?? 0,
                 'prefer_defense' => $unit['prefer_defense'], 'next_tick' => $tick + 1,
             ];
         }
