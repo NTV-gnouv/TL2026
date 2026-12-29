@@ -69,6 +69,39 @@ function lockVillage(PDO $db, int $accountId): array
     return $village;
 }
 
+// LevelUser contains the cost of entering each level, not a cumulative total.
+function accountProgress(int $total, array $thresholds): array
+{
+    $level = 1;
+    $remaining = $total;
+    while (($next = (int) ($thresholds[$level + 1] ?? 0)) > 0 && $remaining >= $next) {
+        $remaining -= $next;
+        ++$level;
+    }
+    return ['level'=>$level, 'xp'=>$remaining, 'next_xp'=>$next, 'total_xp'=>$total];
+}
+
+function villageExperience(PDO $db, int $baseId, int $clearing): array
+{
+    // Each completed level counts once, regardless of actual wait or G spent.
+    // Subtract the free starter layout so old and newly created villages use the same baseline.
+    $building = (int) dbQuery($db, "SELECT COALESCE(SUM(o.units * FLOOR(SQRT(COALESCE(JSON_VALUE(c.attributes, '$.buildTime'),0)))),0)
+        FROM (
+            SELECT b.code,b.level,COUNT(*) AS units FROM base_objects b
+            LEFT JOIN builder_jobs j ON j.object_id=b.id AND j.action='build'
+            WHERE b.base_id=? AND b.category='building' AND j.object_id IS NULL GROUP BY b.code,b.level
+            UNION ALL
+            SELECT code,level,-COUNT(*) FROM starter_objects WHERE template_code=? AND category='building'
+            GROUP BY code,level
+        ) o JOIN catalog_entries c ON c.category='building' AND c.code=o.code AND c.level<=o.level",
+        [$baseId, STARTER_TEMPLATE])->fetchColumn();
+    $donations = dbQuery($db, "SELECT code,SUM(quantity) AS quantity FROM reinforcement_donations
+        WHERE donor_base_id=? AND category='troop' GROUP BY code", [$baseId])->fetchAll();
+    $donated = $donations ? reinforcementSpace($donations, villageRule($db, 'TroopBase')) : 0;
+    $sources = ['buildings'=>max(0,$building), 'clearing'=>$clearing, 'donations'=>$donated];
+    return accountProgress(array_sum($sources), villageRule($db, 'LevelUser')) + ['sources'=>$sources];
+}
+
 function villageSnapshot(PDO $db, array $village, int $now): array
 {
     $village['objects'] = dbQuery($db, 'SELECT o.id, o.category, o.code, o.level, o.tile_x, o.tile_y,
@@ -94,9 +127,11 @@ function villageSnapshot(PDO $db, array $village, int $now): array
     unset($object);
     $village['wall_remaining'] = max(0, (int) ($hall['WAL_1'] ?? 0) - ($owned['WAL_1'] ?? 0));
     $village['buildable_codes'] = [];
+    $village['building_limits'] = [];
     foreach ($hall as $code => $limit) {
         if ($code !== 'TOW_1' && preg_match(CONSTRUCTION_CODE, $code) === 1 && $limit > ($owned[$code] ?? 0)) {
             $village['buildable_codes'][] = $code;
+            $village['building_limits'][$code] = (int) $limit;
         }
     }
     $village['builders'] = dbQuery($db, 'SELECT b.slot, j.object_id, j.action, j.target_level, CAST(UNIX_TIMESTAMP(j.starts_at) AS UNSIGNED) AS starts_at, CAST(UNIX_TIMESTAMP(j.finishes_at) AS UNSIGNED) AS finishes_at
@@ -117,6 +152,7 @@ function villageSnapshot(PDO $db, array $village, int $now): array
     $village['onboarding'] = onboardingView($db, $village, $village['capacity']);
     $village['items'] = itemView($db, (int) $village['id'], $now);
     $village['builder_tools'] = builderToolView($db, (int) $village['id']);
+    $village['experience'] = villageExperience($db, (int) $village['id'], $village['builder_tools']['clear_experience']);
     $village['timed_objectives'] = timedView($db, $village, $village['capacity'], $now);
     return $village;
 }

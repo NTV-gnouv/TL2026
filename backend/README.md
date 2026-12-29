@@ -278,3 +278,11 @@ Lúc bước nâng Nhà Chính mở, làng nhận một lần số Vàng còn th
 `POST /api/village/action` nhận `{"action":"build_walls","x":15,"y":16,"dx":1,"dy":0,"count":3}`. Hướng là một trong bốn vectơ đơn vị trên lưới. Cần thợ rảnh như lệnh xây lẻ. Giá, giới hạn và thời gian lấy từ Wall và TownHall. Kiểm tra cả hàng trước khi ghi, khóa theo làng và ghi một lần trừ tiền cho mỗi yêu cầu. Bản chụp trả về `wall_remaining`. Mỏ còn tài nguyên khi hết chỗ sẽ mở menu công trình. Khi còn một phần chỗ trống, lệnh thu để lại phần dư trong mỏ.
 
 Kiểm thử tại máy cục bộ với `node web-android/tests/economy.cjs` từ thư mục gốc khi có Playwright và XAMPP. Bài thử tạo tài khoản riêng.
+
+### Cấp tài khoản
+
+`GET /api/village` trả `village.experience` gồm `level`, `xp` trong cấp hiện tại, `next_xp` cần cho cấp kế tiếp (0 ở cấp tối đa), `total_xp` và `sources`. Cấp tài khoản độc lập với Nhà Chính. Mỗi lần lên cấp trừ mốc tương ứng trong LevelUser và giữ phần dư.
+
+Dữ liệu được tính lại từ các cấp công trình đã hoàn thành (trừ bố cục tân thủ), biên nhận dọn vật cản và lịch sử cho quân viện. Mỗi cấp công trình dùng phần nguyên căn bậc hai thời gian xây theo cấu hình tính bằng giây. Mỗi lính viện dùng số chỗ ở trong TroopBase. Làng cũ chỉ khôi phục được phần kinh nghiệm có dữ liệu đối chiếu. Nếu sau này hỗ trợ bán nhà, thay đổi bảng thời gian xây hoặc xóa lịch sử, cần lưu riêng kinh nghiệm trước khi thay đổi dữ liệu.
+
+`village.building_limits` cho biết giới hạn theo Nhà Chính của các mã còn có thể xây trong cửa hàng.
